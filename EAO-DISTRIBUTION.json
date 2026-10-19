@@ -1,9 +1,9 @@
 {
   "artifact_kind": "EAO-Distribution-Ubuntu-QUALIFICATION-CANDIDATE",
-  "export_source_commit": "fd19623afc14f9786eaa464aaa0862520954274d",
+  "export_source_commit": "4447ecbe96c256d9b631d901c754807d84b4362d",
   "files": {
     "LICENSE": "9c749a99fc325ceda487588c6182f54fe7be5042451aa0f0eb09d2dae4c8496e",
-    "README.md": "46eb61b2aa67529e3483f60aa92a9692409a2c3f7bdf896933fc7172ef1b6e96",
+    "README.md": "32bd9d9a9a16688687d4d57c2c9e4049e3c46205edb2c4361d470d4d1f4aa086",
     "THIRD_PARTY_NOTICES.md": "d9b5752a56b7279d85fe847265c32680c1b914338015a4be2d36fadbae6043ce",
     "VERSION": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624",
     "config/capabilities.yaml": "d6c1a2010f098d5098302d3b62f7af1763ceab0bd80d2873cb44e4cfcb83cbb7",
@@ -104,7 +104,9 @@
     "profiles/procurement/SOUL.md": "5c1e39ed781acd88231e9a234ba0cee17b58faa044cd9b77109a3efd31f3f02a",
     "profiles/qc/SOUL.md": "28bf3512c696e098ec971e6eeb9aca73e9027d95b866a5f9a109e39328ac7074",
     "profiles/sales/SOUL.md": "fe3f73bd76d1d8f26a2c000ade9569b85353c5df4557e5d3e98ee5ed2ff00ae4",
+    "reconcile.sh": "034927038f36e4a54936c17a5468b7252741baf26422235eb2d03a5cb320f854",
     "scripts/build-eao-distribution-candidate.py": "f6208cc606b6019c88d378292c87c22b3fa5d49bc7d0dc2bf65c5fd48dd0eb3d",
+    "scripts/eao-company-reconcile.py": "ae93cc8f87efe2e45cf1e0248e12dd2d319d3079147d6c4ba3ad644a18d12eeb",
     "scripts/eao-customer-core.py": "b214b1a7cb5c4bdfdb0ef5aadffbabd02b915728d06a98a4422d7108c5fcdfae",
     "skills/shared/company-knowledge/SKILL.md": "9626f5f7dccf9b380b1d239327cc4816b5ef1c9a21a14f8981ef33673869545b",
     "skills/shared/department/finance-decimal-compute/SKILL.md": "4d6223c7c789f6cf1eaedd5c994b7ec1b547eac30a2c106eb72c05e18131cd96",

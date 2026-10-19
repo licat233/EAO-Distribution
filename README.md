@@ -39,3 +39,29 @@ file delivery and functional acceptance are separate unfinished work. Do not
 call this ready for employees merely because containers start.
 
 `upgrade.sh` blocks until a certified, non-destructive upgrade path exists.
+
+## API provisioning (next stage)
+
+Once the host-native Hermes employee Profile is running and both container
+services are healthy, prepare a company-owned YAML file **outside the repository**
+using `config/company.example.yaml`. Provide locally protected, mode-0600
+`weknora-owner.env` (owner email/password), `open-webui.env` (admin
+email/password), and `provision.env` (profile-specific Hermes URL/API keys,
+and any required embedding model endpoint/credential).
+
+Inspect non-destructively with:
+```bash
+./reconcile.sh --company /etc/eao/company.yaml
+```
+
+For an explicitly authorized qualification instance only:
+```bash
+./reconcile.sh --apply --qualification --component both \
+  --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials
+```
+
+This reconciles WeKnora embedding and Knowledge Base records plus Open WebUI
+Groups, Hermes connection records and Assistant ACL through supported APIs.
+It does not create real employees, grant cross-Profile privileges, ingest
+company files or declare end-to-end acceptance. Model/API schemas must be
+confirmed against the pinned runtime before customer certification.
