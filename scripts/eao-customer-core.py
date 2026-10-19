@@ -17,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +117,48 @@ def pin_weknora(target: Path, credentials_file: Path, *,
                  target / "docker-compose.eaio.override.yml")
     (target / ".env").symlink_to(credentials_file)
 
+def _wait_for_owned_weknora_app(container_name: str, project: str, *,
+                                max_seconds: int = 150) -> bool:
+    """Allow slow first-run database migrations without adopting another app.
+
+    A failed Compose dependency wait is recoverable only when *our* exact
+    Compose project's app becomes healthy. Other failures still fail closed.
+    """
+    deadline = time.monotonic() + max_seconds
+    while True:
+        result = subprocess.run(["docker", "inspect", container_name],
+                                capture_output=True, text=True, timeout=15)
+        if result.returncode != 0:
+            return False
+        details = json.loads(result.stdout)
+        if not isinstance(details, list) or len(details) != 1:
+            return False
+        info = details[0]
+        labels = (info.get("Config") or {}).get("Labels") or {}
+        if labels.get("com.docker.compose.project") != project:
+            raise ValueError("Existing WeKnora container belongs to another Docker project")
+        status = ((info.get("State") or {}).get("Health") or {}).get("Status")
+        if status == "healthy":
+            return True
+        if status not in ("starting", "unhealthy") or time.monotonic() >= deadline:
+            return False
+        time.sleep(min(5, max(0, deadline - time.monotonic())))
+
+
+def start_weknora_compose(command: list[str], *, cwd: Path,
+                          app_container: str, project: str) -> None:
+    try:
+        run(command, cwd=cwd)
+    except subprocess.CalledProcessError:
+        # Docker Compose can reject a slow app during its first database
+        # migration, before the health check becomes healthy. No other failure
+        # is suppressed and only one bounded retry is permitted.
+        if not _wait_for_owned_weknora_app(app_container, project):
+            raise
+        print("WEKNORA_FIRST_BOOT_APP_HEALTH_CONFIRMED; RETRY_ONCE", flush=True)
+        run(command, cwd=cwd)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qualification", action="store_true")
@@ -206,9 +249,13 @@ def main():
     target = home / "upstream/weknora"
     pin_weknora(target, weknora, authorized_resume=resume)
     # Use upstream official images: no customer-specific WeKnora rebuild.
-    run(["docker", "compose", "--env-file", str(weknora), "-f",
+    start_weknora_compose(
+        ["docker", "compose", "--env-file", str(weknora), "-f",
          "docker-compose.yml", "-f", "docker-compose.eaio.override.yml",
-         "up", "-d", "--no-build", "app", "frontend"], cwd=target)
+         "up", "-d", "--no-build", "app", "frontend"],
+        cwd=target,
+        app_container=variables.get("EAIO_WEKNORA_APP_CONTAINER", "WeKnora-app"),
+        project=variables.get("EAIO_WEKNORA_PROJECT", "weknora"))
     # Upstream dependency services start with app/frontend as required.
     webui_dir = ROOT / "infrastructure/open-webui"
     webui_build_env = dict(os.environ)

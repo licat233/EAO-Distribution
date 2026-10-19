@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+# Logical Open WebUI/Hermes Profile routing ID, not a provider/model tier.
+GENERAL_ASSISTANT_ID = "general"
 spec = importlib.util.spec_from_file_location("eao_company_api", ROOT / "scripts/eao-company-reconcile.py")
 config = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(config)
@@ -85,7 +87,7 @@ def run(env: dict, query: str, marker: str):
     status, visible = request(web + "/api/models", token)
     expect(status == 200, "employee_model_catalog")
     models = config.collection(visible, "employee models", ("models",))
-    expect(any(isinstance(m, dict) and m.get("id") == "general" for m in models),
+    expect(any(isinstance(m, dict) and m.get("id") == GENERAL_ASSISTANT_ID for m in models),
            "employee_general_assistant_visible")
 
     status, _ = request(hermes + "/p/general/v1/models", "deliberately-invalid-test-key")
@@ -93,7 +95,7 @@ def run(env: dict, query: str, marker: str):
     status, catalog = request(hermes + "/p/general/v1/models", profile_key)
     expect(status == 200, "hermes_general_profile_auth")
     hmodels = config.collection(catalog, "Hermes models", ("models",))
-    expect(any(m.get("id") == "general" for m in hmodels), "hermes_model_advertised")
+    expect(any(m.get("id") == GENERAL_ASSISTANT_ID for m in hmodels), "hermes_model_advertised")
 
     status, found = request(knora + "/knowledge-bases/" + kb + "/hybrid-search",
                             retrieval_key, key_header=True,
@@ -104,7 +106,7 @@ def run(env: dict, query: str, marker: str):
            "weknora_synthetic_marker_retrieved")
 
     prompt = "Use the company knowledge hybrid_search tool. Give the exact marker from the retrieved source. " + query
-    body = {"model": "general", "stream": False,
+    body = {"model": GENERAL_ASSISTANT_ID, "stream": False,
             "messages": [{"role": "user", "content": prompt}]}
     status, hermes_answer = request(hermes + "/p/general/v1/chat/completions",
                                     profile_key, payload=body)

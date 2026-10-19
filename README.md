@@ -298,3 +298,20 @@ A first-owner WeKnora password must be 8–32 characters with ASCII
 letters and digits; when the configured policy is complex, add an
 uppercase character and a permitted special character. Credentials
 belong outside this Git repository and must not appear in logs.
+
+### First startup resource and recovery evidence (Ubuntu qualification)
+
+On an isolated Ubuntu 26.04 amd64 qualification instance, WeKnora can still be
+initializing its database when Docker Compose first reports an unhealthy app.
+The Core installer permits at most one retry **only** after the specifically
+named app belongs to this Compose project and has become healthy within a
+bounded warmup interval. A missing, foreign-owned, or persistently unhealthy
+app still blocks the install. This does not certify any customer deployment.
+
+A 2026-10-19 OrbStack qualification VM was originally constrained to 3 GiB
+of actual cgroup RAM. A second Open WebUI instance was OOM-killed during its
+initial model/cache download despite a larger guest-reported memory total.
+At an isolated 8 GiB cgroup limit, the synthetic Core became healthy. For
+qualification, inspect the **effective** cgroup memory budget rather than
+trusting `free -h` alone. This is a reported qualification observation, **not**
+a certified minimum memory requirement for full EAO with Hermes and models.
