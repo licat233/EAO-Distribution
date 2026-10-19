@@ -1,0 +1,7 @@
+name: eao-headroom-tool-compressor
+version: 0.1.1
+description: Compress large non-sensitive Hermes tool results through the local EAO Headroom sidecar.
+author: Enterprise AI Office
+requires_hermes: ">=0.21.3"
+provides_hooks:
+  - transform_tool_result

@@ -1,0 +1,32 @@
+{
+  "shares": {
+    "Public": {
+      "path": "/Volumes/Public",
+      "profiles": ["general", "operations", "sales", "procurement", "finance", "management"]
+    },
+    "Work": {
+      "path": "/Volumes/Work",
+      "profiles": ["general", "operations", "sales", "procurement", "finance", "management"]
+    },
+    "Customers": {
+      "path": "/Volumes/Customers",
+      "profiles": ["sales", "management"]
+    },
+    "Procurement": {
+      "path": "/Volumes/Procurement",
+      "profiles": ["procurement", "finance", "management"]
+    },
+    "Finance": {
+      "path": "/Volumes/Finance",
+      "profiles": ["finance", "management"]
+    },
+    "Management": {
+      "path": "/Volumes/Management",
+      "profiles": ["management"]
+    },
+    "Archive": {
+      "path": "/Volumes/Archive",
+      "profiles": ["general", "operations", "sales", "procurement", "finance", "management"]
+    }
+  }
+}

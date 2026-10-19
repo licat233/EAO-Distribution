@@ -1,0 +1,240 @@
+diff --git a/tools/skill_manager_tool.py b/tools/skill_manager_tool.py
+index 81d64b909b..1332e13632 100644
+--- a/tools/skill_manager_tool.py
++++ b/tools/skill_manager_tool.py
+@@ -12 +12 @@ import json
+-from contextlib import suppress
++from contextlib import contextmanager, suppress
+@@ -19,0 +20,10 @@ from typing import Any, Dict, List, Optional, Tuple
++try:
++    import fcntl as _fcntl
++except ImportError:  # pragma: no cover - Windows
++    _fcntl = None
++
++try:
++    import msvcrt as _msvcrt
++except ImportError:  # pragma: no cover - POSIX
++    _msvcrt = None
++
+@@ -82,0 +93,61 @@ def _skills_dir() -> Path:
++class _SkillMutationLockError(RuntimeError):
++    """Raised when the profile-scoped cross-process mutation lock is unavailable."""
++
++
++_skill_mutation_lock_depth = _ctxvars.ContextVar(
++    "skill_mutation_lock_depth", default=0)
++
++
++@contextmanager
++def _profile_skill_mutation_lock():
++    """Serialize the full read-modify-write Skill mutation window per profile.
++
++    Atomic file replacement prevents torn files but cannot prevent two processes
++    from reading the same Skill version, calculating different replacements, and
++    then silently overwriting one another. Hold a separate profile lock across the
++    whole skill_manage transaction so later writers re-read committed state.
++
++    The ContextVar makes the lock re-entrant within one logical call. This matters
++    for operations-array batches, whose implementation routes individual operations
++    back through skill_manage while the outer batch still owns the transaction.
++    """
++    depth = _skill_mutation_lock_depth.get()
++    if depth:
++        token = _skill_mutation_lock_depth.set(depth + 1)
++        try:
++            yield
++        finally:
++            _skill_mutation_lock_depth.reset(token)
++        return
++
++    lock_path = _skills_dir() / ".mutation.lock"
++    lock_path.parent.mkdir(parents=True, exist_ok=True)
++    if _fcntl is None and _msvcrt is None:
++        raise _SkillMutationLockError(
++            "Skill mutation refused: no cross-process file-lock backend is available.")
++
++    try:
++        with open(lock_path, "a+b") as fh:
++            if _fcntl is not None:
++                _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
++            else:
++                fh.seek(0)
++                _msvcrt.locking(fh.fileno(), _msvcrt.LK_LOCK, 1)
++            token = _skill_mutation_lock_depth.set(1)
++            try:
++                yield
++            finally:
++                _skill_mutation_lock_depth.reset(token)
++                with suppress(OSError):
++                    if _fcntl is not None:
++                        _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
++                    else:
++                        fh.seek(0)
++                        _msvcrt.locking(fh.fileno(), _msvcrt.LK_UNLCK, 1)
++    except _SkillMutationLockError:
++        raise
++    except Exception as exc:
++        raise _SkillMutationLockError(
++            f"Skill mutation refused: profile mutation lock unavailable ({exc}).") from exc
++
++
+@@ -735 +806 @@ def _record_success(action, name, result, *, file_path, absorbed_into, task_id,
+-def skill_manage(
++def _skill_manage_locked(
+@@ -777,0 +849,21 @@ def skill_manage(
++
++
++def skill_manage(
++    action: str, name: str, content: str = None, category: str = None, file_path: str = None,
++    file_content: str = None, old_string: str = None, new_string: str = None,
++    replace_all: bool = False, absorbed_into: str = None, task_id: str = None,
++    session_id: str = None, operations=None) -> str:
++    """Run one Skill mutation transaction under the active profile file lock.
++
++    Reads remain concurrent because only skill_manage uses this lock. A later
++    mutation waits, then executes against the newest committed Skill content.
++    """
++    try:
++        with _profile_skill_mutation_lock():
++            return _skill_manage_locked(
++                action=action, name=name, content=content, category=category,
++                file_path=file_path, file_content=file_content, old_string=old_string,
++                new_string=new_string, replace_all=replace_all, absorbed_into=absorbed_into,
++                task_id=task_id, session_id=session_id, operations=operations)
++    except _SkillMutationLockError as exc:
++        return json.dumps({"success": False, "error": str(exc)}, ensure_ascii=False)
+diff --git a/tests/tools/test_skill_manager_concurrency.py b/tests/tools/test_skill_manager_concurrency.py
+new file mode 100644
+index 0000000000..132ee0a0c8
+--- /dev/null
++++ b/tests/tools/test_skill_manager_concurrency.py
+@@ -0,0 +1,129 @@
++"""Cross-process regression tests for Profile-scoped Skill mutation serialization."""
++
++import os
++from pathlib import Path
++import subprocess
++import sys
++import time
++
++
++BASELINE = """---
++name: learned-race
++description: Use when testing concurrent Skill mutation. Apply checks.
++---
++
++# Race
++
++- Rule Alpha: owner is present.
++- Rule Beta: due date is present.
++"""
++
++
++def _worker_env(home: Path) -> dict:
++    env = os.environ.copy()
++    env["HERMES_HOME"] = str(home)
++    env["HERMES_YOLO_MODE"] = "1"
++    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
++    return env
++
++
++def test_concurrent_patches_preserve_both_refinements(tmp_path):
++    """A stale read-modify-write race must not silently lose either patch.
++
++    Worker A pauses after it has already read the baseline and calculated its
++    replacement. Without the Profile mutation lock, Worker B writes during that
++    pause and A then overwrites B from stale content. With the lock, B cannot
++    enter skill_manage until A commits, so B re-reads A's version first.
++    """
++    home = tmp_path / "profile"
++    skill_dir = home / "skills" / "department-procedures" / "learned-race"
++    skill_dir.mkdir(parents=True)
++    skill_file = skill_dir / "SKILL.md"
++    skill_file.write_text(BASELINE, encoding="utf-8")
++    marker = tmp_path / "a-inside-guard"
++
++    worker_a = f"""
++import os, time
++from pathlib import Path
++from tools import skill_manager_tool as smt
++orig = smt._guarded_write
++marker = Path({str(marker)!r})
++def delayed(*args, **kwargs):
++    marker.write_text("ready")
++    time.sleep(0.6)
++    return orig(*args, **kwargs)
++smt._guarded_write = delayed
++print(smt.skill_manage(
++    action="patch",
++    name="learned-race",
++    old_string="- Rule Alpha: owner is present.",
++    new_string="- Rule Alpha: owner is present and assigned.",
++    session_id="race-a",
++))
++"""
++
++    worker_b = """
++from tools import skill_manager_tool as smt
++print(smt.skill_manage(
++    action="patch",
++    name="learned-race",
++    old_string="- Rule Beta: due date is present.",
++    new_string="- Rule Beta: due date is present and ISO-formatted.",
++    session_id="race-b",
++))
++"""
++
++    env = _worker_env(home)
++    a = subprocess.Popen(
++        [sys.executable, "-c", worker_a],
++        cwd=Path(__file__).resolve().parents[2],
++        env=env,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True,
++    )
++    deadline = time.time() + 5
++    while time.time() < deadline and not marker.exists():
++        time.sleep(0.01)
++    assert marker.exists(), "worker A never reached the guarded write window"
++
++    b = subprocess.Popen(
++        [sys.executable, "-c", worker_b],
++        cwd=Path(__file__).resolve().parents[2],
++        env=env,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True,
++    )
++
++    a_out, a_err = a.communicate(timeout=10)
++    b_out, b_err = b.communicate(timeout=10)
++    assert a.returncode == 0, (a_out, a_err)
++    assert b.returncode == 0, (b_out, b_err)
++
++    final = skill_file.read_text(encoding="utf-8")
++    assert "Rule Alpha: owner is present and assigned." in final
++    assert "Rule Beta: due date is present and ISO-formatted." in final
++
++
++def test_lock_path_is_profile_scoped(tmp_path, monkeypatch):
++    from tools import skill_manager_tool as smt
++
++    skills = tmp_path / "profile-a" / "skills"
++    monkeypatch.setattr(smt, "SKILLS_DIR", skills)
++    with smt._profile_skill_mutation_lock():
++        assert (skills / ".mutation.lock").exists()
++
++
++def test_lock_failure_fails_closed(tmp_path, monkeypatch):
++    import json
++    from tools import skill_manager_tool as smt
++
++    skills = tmp_path / "skills"
++    monkeypatch.setattr(smt, "SKILLS_DIR", skills)
++    monkeypatch.setattr(smt, "_fcntl", None)
++    monkeypatch.setattr(smt, "_msvcrt", None)
++
++    result = json.loads(smt.skill_manage(action="delete", name="anything"))
++    assert result["success"] is False
++    assert "no cross-process file-lock backend" in result["error"]

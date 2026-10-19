@@ -1,0 +1,13 @@
+FROM ghcr.io/open-webui/open-webui:v0.12.3
+
+# Exact v0.12.3 image overlay; all source and bundle edits fail on anchor drift.
+COPY patches/openwebui-v0.12.3.py /tmp/openwebui-v0.12.3.py
+COPY patches/openwebui-v0.12.3-service-unavailable.py /tmp/openwebui-v0.12.3-service-unavailable.py
+RUN python /tmp/openwebui-v0.12.3.py \
+    && rm /tmp/openwebui-v0.12.3.py /tmp/openwebui-v0.12.3-service-unavailable.py
+
+# Keep the version gate last so its revision includes patched JS and EAO CSS.
+COPY branding/custom.css /tmp/eao-custom.css
+COPY patches/install-eao-frontend-version-gate-v0.12.3.py /tmp/install-eao-frontend-version-gate-v0.12.3.py
+RUN python /tmp/install-eao-frontend-version-gate-v0.12.3.py \
+    && rm /tmp/install-eao-frontend-version-gate-v0.12.3.py /tmp/eao-custom.css

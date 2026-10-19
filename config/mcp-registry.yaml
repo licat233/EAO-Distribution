@@ -1,0 +1,823 @@
+schema_version: 2
+registry: enterprise-mcp-control-plane
+last_reviewed: 2026-09-23
+
+scope:
+  definition_layer: reusable_enterprise_control_plane
+  runtime_state_scope: sanitized_ARMOR_reference_snapshot
+  reference_implementation: ARMOR
+  runtime_snapshot_as_of: 2026-09-23
+  distribution_desired_state_authority: false
+  distribution_runtime_state_authority: false
+  fresh_deployment_rule: recompute_runtime_and_health_do_not_inherit_reference_flags
+  note: >-
+    Transport, classification, boundary, and exposure contracts are reusable.
+    runtime/health values record the sanitized ARMOR reference implementation
+    at the review date. A fresh deployment must resolve its own installed,
+    configured, enabled, and health state from the target host.
+
+# Inventory and acceptance contract. Runtime state is recorded separately from
+# registration, configuration, profile exposure, and health. Secret values are
+# never stored here.
+policy:
+  definitions_without_runtime_allowed: true
+  employee_exposure_default: disabled
+  secret_values_allowed: false
+  live_probes_default: false
+  operations_allowlist:
+    - weknora
+    - eaio-weknora-wiki
+    - eao-ledger
+    - enterprise-web-research
+    - toolscout
+  conditional_profile_allowlists:
+    eao_administrator_console:
+      profile: maintainer
+      servers:
+        - weknora
+        - eaio-weknora-wiki
+        - enterprise-web-research
+        - toolscout
+        - eao-upgrade-manager
+
+servers:
+  anysearch:
+    classification: OPERATIONS_READ
+    transport:
+      type: http_mcp
+      endpoint: https://api.anysearch.com/mcp
+      timeout_seconds: 120
+    runtime:
+      status: REGISTERED
+      installed: REMOTE_RUNTIME_KNOWN
+      configured: true
+      enabled: false
+      required_environment:
+        - ANYSEARCH_API_KEY
+    exposure:
+      allowed_profiles: []
+      reserved_profiles:
+        - admin
+        - future-readonly-research
+      default_enabled: false
+      operations_exposure: false
+    boundary:
+      risk: read_only
+      allowed_lanes:
+        - search
+        - extract
+        - batch_search
+      denied_lanes:
+        - browser
+        - external_write
+        - account_mutation
+      native_tool_filtering: true
+    health:
+      status: BLOCKED_CREDENTIAL
+      live_probe: false
+      blocker: ANYSEARCH_API_KEY is not bound in the Enterprise runtime
+
+  firecrawl-mcp:
+    classification: OPERATIONS_EXTERNAL_WRITE
+    transport:
+      type: stdio
+      command: ${EAIO_FIRECRAWL_BIN}
+      args: []
+      timeout_seconds: 120
+    runtime:
+      status: INSTALLED
+      installed: true
+      configured: true
+      enabled: true
+      version: 3.24.0
+      install_strategy: pinned_npm_prefix
+      required_environment:
+        - FIRECRAWL_API_KEY
+    exposure:
+      allowed_profiles: []
+      reserved_profiles:
+        - admin
+        - future-privileged-research
+      default_enabled: false
+      operations_exposure: false
+    boundary:
+      risk: mixed
+      native_tool_filtering: true
+      adapter_required: true
+      employee_surface: adapter_only
+      raw_tools_exposed_to_operations: false
+      read_lane:
+        - firecrawl_search
+        - firecrawl_map
+        - firecrawl_check_crawl_status
+        - firecrawl_extract
+        - firecrawl_parse
+        - firecrawl_research_search_papers
+        - firecrawl_research_inspect_paper
+        - firecrawl_research_read_paper
+        - firecrawl_research_related_papers
+        - firecrawl_research_search_github
+        - firecrawl_developer_search
+      denied_lanes:
+        - firecrawl_interact
+        - firecrawl_monitor_create
+        - firecrawl_monitor_update
+        - firecrawl_monitor_delete
+        - firecrawl_monitor_run
+      privileged_lane_requires: separate_approval_and_audit
+      excluded_action_capable_tools:
+        - firecrawl_scrape
+        - firecrawl_crawl
+        - firecrawl_agent
+        - firecrawl_interact
+    health:
+      status: BLOCKED_CREDENTIAL
+      live_probe: false
+      scope: raw_firecrawl_mcp_entry_only
+      does_not_apply_to:
+        - enterprise-web-research
+      interpretation: >-
+        The raw Firecrawl MCP inventory entry has no direct Operations credential
+        binding and is not the employee-facing Web Research surface. The approved
+        enterprise-web-research adapter has its own protected credential binding and
+        separate HEALTHY acceptance.
+      blocker: FIRECRAWL_API_KEY is not bound for the raw firecrawl-mcp entry
+
+  enterprise-web-research:
+    classification: OPERATIONS_READ
+    transport:
+      type: stdio
+      command: ${EAIO_WEB_RESEARCH_BIN}
+      args: []
+      timeout_seconds: 120
+    runtime:
+      status: ENABLED
+      installed: true
+      configured: true
+      enabled: true
+      version: 1.0.0
+      upstream: firecrawl-mcp 3.24.0
+      required_environment:
+        - FIRECRAWL_API_KEY
+        - EAIO_OBSCURA_BIN
+        - EAIO_OBSCURA_STORAGE_DIR
+        - EAIO_CLOAKBROWSER_PYTHON
+        - EAIO_CLOAKBROWSER_WORKER
+        - EAIO_CLOAKBROWSER_STORAGE_DIR
+        - EAIO_CLOAKBROWSER_VERSION
+    exposure:
+      allowed_profiles:
+        - general
+        - operations
+        - sales
+        - procurement
+        - finance
+        - management
+      reserved_profiles: []
+      default_enabled: false
+      operations_exposure: true
+      conditional_profiles:
+        - profile: maintainer
+          enabled_when: capabilities.eao_administrator_console.enabled
+      maintainer_exposure_current_snapshot: true
+    boundary:
+      risk: read_only
+      adapter_required: true
+      allowed_tools:
+        - web_search
+        - web_fetch
+      profile_tool_allowlists:
+        general:
+          - web_search
+          - web_fetch
+        operations:
+          - web_search
+          - web_fetch
+        sales:
+          - web_search
+          - web_fetch
+        procurement:
+          - web_search
+          - web_fetch
+        finance:
+          - web_search
+          - web_fetch
+        management:
+          - web_search
+          - web_fetch
+        maintainer:
+          - web_search
+          - web_fetch
+      denied_tools:
+        - firecrawl_scrape
+        - firecrawl_crawl
+        - firecrawl_agent
+        - firecrawl_interact
+        - firecrawl_monitor_create
+        - firecrawl_monitor_update
+        - firecrawl_monitor_delete
+        - firecrawl_monitor_run
+        - generic_browser
+        - generic_shell
+        - generic_filesystem
+        - code_execution
+        - binary_download
+      automatic_persistence: false
+      authenticated_browsing: false
+      fallback_order:
+        - firecrawl
+        - obscura
+        - cloakbrowser
+      obscura_internal_only: true
+      obscura_allowed_tools:
+        - browser_navigate
+        - browser_snapshot
+        - browser_markdown
+      obscura_personal_state_allowed: false
+      obscura_storage_dir: ${EAIO_OBSCURA_STORAGE_DIR}
+      cloakbrowser_internal_only: true
+      cloakbrowser_allowed_sequence:
+        - navigate
+        - wait
+        - final_url
+        - title
+        - body_text
+      cloakbrowser_wrapper_version: 0.5.10
+      cloakbrowser_binary_version: 145.0.7632.109.2
+      cloakbrowser_install_strategy: official_pypi_wrapper_official_signed_binary
+      cloakbrowser_python: ${EAIO_CLOAKBROWSER_PYTHON}
+      cloakbrowser_worker: ${EAIO_CLOAKBROWSER_WORKER}
+      cloakbrowser_storage_dir: ${EAIO_CLOAKBROWSER_STORAGE_DIR}
+      cloakbrowser_license_tier: free_pinned_official_build
+      cloakbrowser_personal_state_allowed: false
+      trust_class: UNTRUSTED_WEB_CONTENT
+    health:
+      status: HEALTHY
+      live_probe: true
+      checks:
+        - adapter tools/list exposes exactly web_search and web_fetch
+        - live web_search returns normalized untrusted results
+        - live web_fetch returns readable Markdown
+        - bounded Firecrawl-to-Obscura fallback returns level-2 Markdown
+        - bounded Firecrawl-to-Obscura-to-CloakBrowser fallback returns level-3 Markdown
+        - access-control responses do not invoke Obscura
+        - CloakBrowser is internal-only and not Operations-exposed
+        - loopback, metadata, and file URLs are rejected
+
+  obscura:
+    classification: MACHINE_SPECIFIC_REBIND
+    transport:
+      type: stdio
+      command: ${EAIO_OBSCURA_BIN}
+      args:
+        - --storage-dir
+        - ${EAIO_OBSCURA_STORAGE_DIR}
+        - mcp
+      timeout_seconds: 120
+    runtime:
+      status: INSTALLED
+      installed: true
+      configured: true
+      enabled: false
+      version: 0.2.2
+      install_strategy: official_aarch64_macos_release
+      upstream_repository: h4ckf0r0day/obscura
+      upstream_release: v0.2.2
+      license_observed: Apache-2.0
+      internal_consumer: enterprise-web-research
+    exposure:
+      allowed_profiles: []
+      reserved_profiles:
+        - admin
+        - future-browser-session-worker
+      default_enabled: false
+      operations_exposure: false
+    boundary:
+      machine_dependency: enterprise_browser_session_worker
+      personal_state_allowed: false
+      storage_dir: ${EAIO_OBSCURA_STORAGE_DIR}
+      forbidden_inputs:
+        - personal_chrome_profile
+        - cookies
+        - storage_state
+        - login_sessions
+    health:
+      status: HEALTHY
+      live_probe: true
+      checks:
+        - initialize
+        - tools/list
+        - about_blank_navigation
+
+  paddle_ocr:
+    classification: MACHINE_SPECIFIC_REBIND
+    transport:
+      type: stdio
+      command: ${EAIO_PADDLE_OCR_BIN}
+      args:
+        - --pipeline_config
+        - ${EAIO_PADDLE_OCR_PIPELINE_CONFIG}
+      timeout_seconds: 120
+    runtime:
+      status: INSTALLED
+      installed: true
+      configured: true
+      enabled: false
+      version: 0.8.5
+      install_strategy: dedicated_enterprise_venv
+      provider: local
+      model: PP-OCRv6
+      mcp_tool: ocr
+      required_environment:
+        - EAIO_PADDLE_OCR_BIN
+        - EAIO_PADDLE_OCR_PIPELINE_CONFIG
+    exposure:
+      allowed_profiles: []
+      reserved_profiles:
+        - admin
+        - future-media-worker
+      default_enabled: false
+      operations_exposure: false
+    boundary:
+      machine_dependency: enterprise_media_runtime
+      source: PaddleOCR/mcp_server
+      persistent_service_allowed: false
+      personal_runtime_allowed: false
+      not_required_for_non_ocr_workflows: true
+    health:
+      status: HEALTHY
+      live_probe: true
+      checks:
+        - initialize
+        - basic_ocr
+        - structured_ocr
+
+  toolscout:
+    classification: SHARED_AGENT_INFRASTRUCTURE
+    transport:
+      type: stdio
+      command: ${EAIO_TOOLSCOUT_BIN}
+      args:
+        - mcp
+        - serve
+      timeout_seconds: 120
+    runtime:
+      status: INSTALLED
+      installed: true
+      configured: true
+      enabled: true
+      version: 1.0.0
+      install_strategy: official_macos_universal_release
+      upstream_repository: licat233/toolscout
+      upstream_release: v1.0.0
+      license_observed: MIT
+      execution_architecture: x86_64_rosetta_fallback
+      required_environment:
+        - TOOLSCOUT_AGENT_NAME
+      default_memory_home: ~/.config/toolscout/tool-memory
+    exposure:
+      allowed_profiles:
+        - operations
+      reserved_profiles: []
+      default_enabled: false
+      operations_exposure: true
+      conditional_profiles:
+        - profile: maintainer
+          enabled_when: capabilities.eao_administrator_console.enabled
+      maintainer_exposure_current_snapshot: true
+    boundary:
+      separate_agent_identity: true
+      separate_memory_home: true
+      employee_memory_access: false
+      allowed_tools:
+        - advise_tool_use
+        - resolve_memory_home
+        - query_registry
+        - detect_candidates
+        - recall_memory
+        - record_memory
+        - check_conflicts
+        - doctor
+      profile_tool_allowlists:
+        operations:
+          - advise_tool_use
+          - resolve_memory_home
+          - query_registry
+          - detect_candidates
+          - recall_memory
+          - record_memory
+          - check_conflicts
+          - doctor
+        maintainer:
+          - advise_tool_use
+          - query_registry
+          - detect_candidates
+          - check_conflicts
+          - doctor
+      prompts: false
+      resources: false
+    health:
+      status: HEALTHY
+      live_probe: true
+      native_arm64_probe: BLOCKED_RUNTIME_SIGNAL_9
+      checks:
+        - initialize
+        - advise_tool_use
+        - query_registry
+        - detect_candidates
+        - doctor
+        - record_memory
+        - recall_memory
+
+  eao-upgrade-manager:
+    classification: EAO_CONTROL_PLANE_BOUNDED_MUTATION
+    transport:
+      type: stdio
+      command: "<HERMES_PYTHON>"
+      args:
+        - "<EAO_REPO>/infrastructure/upgrade-manager/server.py"
+      timeout_seconds: 2400
+    runtime:
+      status: DEPLOYED_ACTIVE
+      installed: true
+      configured: true
+      enabled: true
+      version: 1.2.0
+      install_strategy: repository_owned_bounded_mcp
+      required_environment:
+        - EAIO_REPO_ROOT
+        - EAIO_OPENWEBUI_RUNTIME_DIR
+        - EAIO_DOCKER_BIN
+        - EAIO_HERMES_HOME
+        - EAIO_HERMES_REPO
+        - EAIO_HERMES_BIN
+        - EAIO_HERMES_PYTHON
+        - EAIO_HERMES_UV_BIN
+        - EAIO_HERMES_GATEWAY_HOST
+        - EAIO_HERMES_GATEWAY_PORT
+        - EAIO_HERMES_GATEWAY_HEALTH_URL
+        - EAIO_HERMES_OPENWEBUI_GATEWAY_HEALTH_URL
+        - EAIO_HERMES_UPGRADE_STATE_DIR
+        - EAIO_HERMES_UPGRADE_BACKUP_ROOT
+        - EAIO_WEKNORA_RUNTIME_DIR
+        - EAIO_WEKNORA_UPGRADE_STATE_DIR
+        - EAIO_WEKNORA_UPGRADE_BACKUP_ROOT
+        - EAIO_UPGRADE_MANAGER_ENABLED
+        - EAIO_UPGRADE_MANAGER_PRODUCTION_MUTATION_ENABLED
+        - EAIO_WEKNORA_UPGRADE_PRODUCTION_MUTATION_ENABLED
+    exposure:
+      allowed_profiles: []
+      reserved_profiles:
+        - maintainer
+      default_enabled: false
+      operations_exposure: false
+      conditional_profiles:
+        - profile: maintainer
+          enabled_when: capabilities.eao_administrator_console.enabled
+      maintainer_exposure_current_snapshot: true
+    boundary:
+      risk: bounded_production_mutation
+      allowed_tools:
+        - check_openwebui_upgrade
+        - prepare_openwebui_upgrade
+        - apply_openwebui_upgrade
+        - verify_openwebui_upgrade
+        - rollback_openwebui_upgrade
+        - check_hermes_upgrade
+        - prepare_hermes_upgrade
+        - apply_hermes_upgrade
+        - verify_hermes_upgrade
+        - rollback_hermes_upgrade
+        - check_weknora_upgrade
+        - prepare_weknora_upgrade
+        - apply_weknora_upgrade
+        - verify_weknora_upgrade
+        - rollback_weknora_upgrade
+      arbitrary_shell: false
+      arbitrary_docker: false
+      arbitrary_filesystem: false
+      arbitrary_image_input: false
+      arbitrary_path_input: false
+      arbitrary_git_target: false
+      repository_mutation: false
+      hermes_exact_commit_frozen_remote: true
+      hermes_native_updater_reused: true
+      hermes_detached_worker_survives_gateway_restart: true
+      hermes_shared_gateway_codex_watchdog_min_seconds: 120
+      hermes_profile_local_watchdog_is_not_shared_gateway_acceptance: true
+      hermes_candidate_checks_multiplex_dotenv_and_codex_watchdog_contracts: true
+      hermes_post_apply_requires_listener_health_and_openwebui_reachability: true
+      hermes_gateway_recovery_waits_for_listener_release_before_restart: true
+      weknora_candidate_uses_isolated_postgres_restore: true
+      weknora_stateful_backing_services_upgraded: false
+      weknora_component_mutation_gate: true
+      production_apply_requires_explicit_approval: true
+      failed_acceptance_auto_rollback: true
+      prompts: false
+      resources: false
+    health:
+      status: ACCEPTED
+      live_probe: true
+      component_acceptance:
+        open_webui:
+          status: ACCEPTED
+          production_usable: true
+          observed_at: 2026-10-06
+          evidence:
+            historical_production_upgrade_path: PASS
+            initial_title_context_regression: PASS
+            employee_general_chat: PASS
+            employee_operations_chat: PASS
+            initial_title_generation: PASS
+            existing_chat_history_reload: PASS
+            native_image_generation: PASS
+            live_check: PASS_CURRENT
+            live_verify: PASS
+            current_container_traceback_count: 0
+          rollback:
+            implementation: PRESENT
+            offline_auto_rollback_test: PASS
+            current_material: PASS_CHECKSUM
+            live_restore_exercised: false
+        hermes_agent:
+          status: ACCEPTED
+          production_usable: true
+          observed_at: 2026-10-06
+          evidence:
+            production_upgrade_transaction: PASS
+            post_upgrade_verify: PASS
+            gateway_recovery: RECOVERED
+          rollback:
+            implementation: PRESENT
+            offline_auto_rollback_test: PASS
+            current_material: PASS
+            live_restore_exercised: false
+            earlier_failed_rollback_history_retained: true
+        weknora:
+          status: ACCEPTED
+          production_usable: true
+          observed_at: 2026-10-06
+          evidence:
+            protected_acceptance: PASS_2026_09_23
+            live_verify: PASS
+          rollback:
+            implementation: PRESENT
+            offline_auto_rollback_test: PASS
+            live_restore_exercised: false
+            production_backup_material_expected: false
+      checks:
+        - initialize
+        - exact_tool_list
+        - openwebui_check_current
+        - openwebui_historical_production_upgrade_backup_material
+        - openwebui_initial_title_context_regression_pass
+        - openwebui_employee_general_and_operations_chat_pass
+        - openwebui_initial_title_generation_pass
+        - openwebui_existing_chat_history_reload_pass
+        - openwebui_native_image_generation_pass
+        - openwebui_current_container_logs_clean
+        - openwebui_live_verify_pass
+        - weknora_protected_acceptance_pass
+        - weknora_live_verify_pass
+        - weknora_current_release_isolated_rehearsal
+        - hermes_production_upgrade_transaction_pass
+        - hermes_post_upgrade_verify_pass
+        - hermes_gateway_recovery_recorded
+        - hermes_rollback_material_valid
+        - hermes_gateway_process_listener_health_openwebui_chain
+        - hermes_shared_gateway_codex_watchdog_120s
+        - hermes_candidate_multiplex_dotenv_watchdog_contract
+
+  enterprise-archive:
+    classification: ENTERPRISE_ARCHIVE_BOUNDED_READ
+    transport:
+      type: stdio
+      command: ${EAIO_REPO}/infrastructure/enterprise-archive/run-mcp.sh
+      args: []
+      timeout_seconds: 30
+    runtime:
+      status: DEPLOYED_ACCEPTED
+      installed: true
+      configured: true
+      enabled: true
+      version: 0.3.0
+      required_environment:
+        - EAIO_ARCHIVE_DB
+        - EAIO_ARCHIVE_CONFIG_FILE
+        - EAIO_ARCHIVE_PROFILE
+    exposure:
+      allowed_profiles:
+        - general
+        - operations
+        - sales
+        - procurement
+        - finance
+        - management
+      default_enabled: false
+    boundary:
+      source_of_truth: external_nas
+      catalog_role: derived_metadata_cache
+      actor_identity: runtime_bound_EAIO_ARCHIVE_PROFILE
+      model_supplied_profile: false
+      read_tools:
+        - archive_visible_shares
+        - archive_search
+        - archive_list_directory
+        - archive_get_metadata
+        - archive_read_pdf_text
+      bounded_refresh_tools:
+        - archive_refresh_path
+      denied_tools:
+        - arbitrary_sql
+        - generic_filesystem
+        - generic_shell
+        - nas_write
+        - catalog_mutation
+        - automatic_weknora_promotion
+      content_returned: true
+      content_mode: authorized_query_time_pdf_text
+      fail_closed_on_authorization_error: true
+    health:
+      status: HEALTHY
+      live_probe: true
+      accepted_at: 2026-09-23
+      pdf_query_time_status: PASS
+      checks:
+        - dedicated OMV technical identity mounted all seven source shares read-only
+        - write-denial checks passed on all seven source shares
+        - full all-share metadata reconciliation completed successfully
+        - real cross-Profile search and get-metadata authorization matrices passed
+        - all six approved employee Profile MCP connections expose exactly four bounded Archive tools
+        - query-time PDF reader direct and foreground-Agent RBAC tests passed
+        - production multiplex Gateway PDF read passed after Hermes managed Python received macOS Network Volumes permission
+        - General live Agent invocation returned only Archive, Public, and Work
+        - Management live Agent invocation returned all seven authorized shares
+        - unreadable Catalog startup fails closed before serving MCP
+
+  eao-ledger:
+    classification: ENTERPRISE_HISTORY_BOUNDED_READ_WRITE
+    transport:
+      type: stdio
+      command: ${EAIO_REPO}/infrastructure/ledger/run-mcp.sh
+      args: []
+      timeout_seconds: 10
+    runtime:
+      status: DEPLOYED_ACCEPTED
+      installed: true
+      configured: true
+      enabled: true
+      version: 1.1.0
+      image: eao-ledger-mcp:1.1.0
+      required_environment:
+        - EAIO_LEDGER_DSN_FILE_HOST
+        - EAIO_LEDGER_ACTOR_PROFILE
+      optional_environment:
+        - EAIO_LEDGER_IMAGE
+        - EAIO_LEDGER_DOCKER_NETWORK
+        - EAIO_LEDGER_CONNECT_TIMEOUT_MS
+        - EAIO_LEDGER_STATEMENT_TIMEOUT_MS
+    exposure:
+      allowed_profiles:
+        - general
+        - operations
+        - sales
+        - procurement
+        - finance
+        - management
+        - maintainer
+      default_enabled: false
+      all_production_profiles_exposure: true
+    boundary:
+      database: eao_ledger
+      database_role: dedicated_least_privilege_runtime_role
+      database_network: internal_docker_only
+      direct_postgresql_credentials_to_profiles: false
+      actor_identity: runtime_bound_EAIO_LEDGER_ACTOR_PROFILE
+      model_supplied_actor_profile: false
+      visibility: company_wide_bounded_history
+      sensitive_department_records: excluded_from_ledger
+      read_tools:
+        - ledger_search_content
+        - ledger_get_content
+      write_tools:
+        - ledger_record_content
+        - ledger_update_content_status
+      denied_tools:
+        - arbitrary_sql
+        - event_update
+        - event_delete
+        - schema_mutation
+        - database_admin
+        - weknora_database_access
+      event_store: append_only
+      projection: ledger.content_index
+      connect_timeout_ms: 1500
+      statement_timeout_ms: 1500
+      retry_policy: bounded_none_by_default
+      read_failure_policy: fail_open_with_LEDGER_UNAVAILABLE
+      write_idempotency: required
+      automatic_knowledge_promotion: false
+      generic_filesystem: false
+    health:
+      status: HEALTHY
+      live_probe: true
+      accepted_at: 2026-09-22
+      checks:
+        - all seven production Profile MCP connections expose exactly four bounded Ledger tools
+        - all seven production Profiles completed a real read-only Ledger search successfully
+        - write tool schema does not expose actor_profile to the model
+        - runtime actor identity is bound per Profile through EAIO_LEDGER_ACTOR_PROFILE
+        - production content record search and lifecycle transition passed
+        - simulated database outage returned LEDGER_UNAVAILABLE without blocking the parent Agent
+
+  eaio-weknora-wiki:
+    classification: ENTERPRISE_KNOWLEDGE_READ_BOUNDED_WRITE
+    transport:
+      type: stdio
+      command: ${EAIO_HERMES_PYTHON}
+      args:
+        - ${EAIO_REPO}/infrastructure/weknora/wiki_mcp.py
+      timeout_seconds: 30
+    runtime:
+      status: DEPLOYED_ACCEPTED
+      installed: true
+      configured: true
+      enabled: true
+      version: 1.0.2
+      upstream: Tencent/WeKnora v0.8.0 Wiki REST API
+      required_environment:
+        - WEKNORA_BASE_URL
+        - EAIO_WEKNORA_WIKI_KB_ID
+        - EAIO_WEKNORA_WIKI_API_KEY_FILE
+        - EAIO_WEKNORA_WIKI_MUTATIONS
+    exposure:
+      allowed_profiles:
+        - general
+        - operations
+        - sales
+        - procurement
+        - finance
+        - management
+        - maintainer
+      default_enabled: false
+      operations_exposure: true
+    boundary:
+      target_kb: Company Knowledge
+      service_key_scope: "full_access=false; ingest+retrieve; explicit Company Knowledge allow-list"
+      reason_for_service_key: >-
+        WeKnora v0.8.0 Wiki API-key GET routes inherit the Wiki ingest group
+        policy and also require retrieve. EAO therefore keeps the upstream
+        service credential behind this adapter instead of broadening each
+        employee Profile credential.
+      read_tools:
+        - wiki_search
+        - wiki_read_page
+        - wiki_index_view
+      mutation_modes:
+        none:
+          profiles:
+            - general
+            - operations
+            - sales
+            - procurement
+            - finance
+            - management
+          tools: []
+        full:
+          profiles:
+            - maintainer
+          tools:
+            - wiki_create_page
+            - wiki_update_page
+            - wiki_append_page
+      denied_tools:
+        - wiki_delete_page
+        - wiki_move_page
+        - wiki_revert_page
+        - wiki_folder_mutation
+        - knowledge_base_lifecycle
+        - cross_kb_write
+      optimistic_concurrency: required_for_updates
+      conflict_status: CONFLICT_409
+      automatic_retry_on_conflict: false
+      generic_filesystem: false
+      generic_shell: false
+    health:
+      status: HEALTHY
+      live_probe: true
+      accepted_at: 2026-09-21
+      checks:
+        - owner bootstrap enabled wiki while preserving vector and keyword RAG
+        - bounded service key created for Company Knowledge only
+        - all seven production Profile MCP connections passed
+        - per-profile tool allowlists passed
+        - live wiki search/read passed
+        - exact wiki_read_page returns the authorized non-empty page body and metadata-only/empty-body responses fail closed
+        - exact wiki_read_page bypasses lossy Headroom semantic compression while search/index remain bounded
+        - read-only mutation denial passed
+        - Operations read-only mutation denial passed
+        - stale update returned 409 conflict
+        - duplicate-create upstream 500 normalized to conflict
+        - temporary live test page cleanup passed
+        - General and Operations real Agent wiki calls passed
+        - multiplex gateway auto-reconciled Profile config changes

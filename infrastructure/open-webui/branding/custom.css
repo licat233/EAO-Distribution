@@ -1,0 +1,6 @@
+/* EAO UI policy: Open WebUI Workspace is an implementation/admin surface, not an employee product surface.
+   Keep the underlying routes available for direct administrator maintenance, but remove the generic Workspace entry
+   from the normal EAO navigation. Authorization remains enforced by Open WebUI RBAC; this rule is presentation only. */
+a[href="/workspace"] {
+  display: none !important;
+}

@@ -1,0 +1,98 @@
+# Ubuntu 26.04 LTS amd64 candidate. UNQUALIFIED / NOT CUSTOMER CERTIFIED.
+# The older 2.0.0.yaml Ubuntu 24.04 draft remains immutable and separate.
+schema_version: 1
+
+release:
+  eao_version: "2.0.0"
+  source_commit: "287353790050db03cfebf7489c86c302ccce4f91"
+  certification_status: draft
+  certified_at: null
+
+host_contract:
+  supported_os:
+    - ubuntu-26.04-lts
+  supported_architectures:
+    - amd64
+  service_supervisor: systemd
+  container_runtime:
+    class: docker-engine
+    source: official-docker-packages
+    daemon: systemd-managed
+    compose: docker-compose-v2-plugin
+    rootless: false
+  required_runtime_capabilities:
+    - systemd
+    - docker-engine
+    - docker-compose-v2
+    - docker-bridge-networking
+    - docker-named-volumes
+    - docker-bind-mounts
+    - docker-local-image-build
+    - docker-host-gateway-mapping
+    - git
+    - python3
+    - curl
+    - bash
+    - rust-toolchain-1.75-or-newer
+    - cargo
+
+components:
+  hermes:
+    version: "0.21.7"
+    tag: "v0.21.7"
+    commit: "71d34bad1045610252eda02ee79549436896e784"
+    source: "https://github.com/NousResearch/hermes-agent.git"
+    acquisition: official-installer-at-exact-commit
+  weknora:
+    version: "v0.8.3"
+    tag: "v0.8.3"
+    commit: "3e22822c1d2397be730c458c7539d0eb8c113a24"
+    artifact: "wechatopenai/weknora-app:v0.8.3"
+    source: "https://github.com/Tencent/WeKnora.git"
+    acquisition: git-clone-checkout-exact-commit
+  open_webui:
+    version: "v0.12.3"
+    tag: "v0.12.3"
+    commit: "91ea4e3421d1d8069f13d4a463fcb5986d94ea60"
+    artifact: "ghcr.io/open-webui/open-webui:v0.12.3"
+    source: "https://github.com/open-webui/open-webui.git"
+    acquisition: exact-base-image-via-ubuntu-core-compose
+    adapter: infrastructure/open-webui/docker-compose.ubuntu-core.yml
+    dockerfile: infrastructure/open-webui/Dockerfile.v0.12.3
+  ledger:
+    version: "1.1.0"
+    artifact: "eao-ledger-mcp:1.1.0"
+    source: eao-release
+    acquisition: release-bundled-source-build
+  toolscout:
+    version: "1.0.0"
+    tag: "v1.0.0"
+    commit: "37c2d4f45f0d449afa3eac302f2f8522a3937048"
+    source: "https://github.com/licat233/toolscout.git"
+    acquisition: exact-source-build-locked
+    build_command: "cargo build --release --locked"
+    rust_minimum: "1.75"
+    binary_hash_timing: qualification-evidence-after-linux-build
+  opencodex:
+    version: "2.77.0"
+    tag: "v2.77.0"
+    commit: "06841165f884a9176d701310638b2112aca7a514"
+    source: "https://github.com/lidge-jun/opencodex.git"
+    acquisition: exact-linux-amd64-standalone-archive
+    optional: true
+    runtime_adapter: infrastructure/model-gateway/eao-opencodex.ubuntu.service.example
+
+compatibility:
+  status: qualification-required
+  notes:
+    - "Ubuntu Server 26.04.1 amd64 is a new host qualification target, not certified support."
+    - "Hermes 0.21.7 is frozen from the repository reference baseline, not inferred from newer ARMOR production observations."
+    - "Open WebUI Linux Core adapter intentionally excludes ARMOR Archive mounts and local ASR."
+    - "OpenCodex is optional; if selected, verify Linux archive, systemd, authorized model credentials and request path."
+    - "All Docker bridge, UFW/DOCKER-USER, volume, native service restart, and E2E knowledge paths require on-host evidence."
+
+acceptance:
+  required_suites:
+    - repository-readiness
+    - clean-host-distribution-acceptance
+    - ubuntu-26.04-core-smoke

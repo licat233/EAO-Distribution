@@ -1,0 +1,229 @@
+# Enterprise AI Office EAO Admin `maintainer` Profile routing overlay.
+#
+# This is a non-secret deployment source for the optional Administrator Console
+# v1A capability. Merge it with the protected maintainer Profile config only
+# when capabilities.eao_administrator_console.enabled is true.
+#
+# The Profile remains least privilege but is allowed to create new manual-text
+# knowledge in the configured Company Knowledge base through the existing
+# WeKnora MCP create_knowledge_from_text tool. The credential must remain scoped
+# to retrieve + ingest for Company Knowledge only. KB admin/delete/replace stay absent.
+
+platforms:
+  api_server:
+    # Secondary Profiles use the shared default gateway listener.
+    enabled: false
+
+# Self-Evolution v2 for the single-admin Maintainer Profile.
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+  write_approval: false
+
+platform_toolsets:
+  cli:
+    - maintainer-weknora
+    - maintainer-weknora-wiki
+    - maintainer-web-research
+    - maintainer-toolscout
+    - maintainer-department-reconciler
+    - maintainer-upgrade-manager
+    - skills
+    - memory
+  api_server:
+    - mcp-maintainer-weknora
+    - mcp-maintainer-weknora-wiki
+    - mcp-maintainer-web-research
+    - mcp-maintainer-toolscout
+    - mcp-maintainer-department-reconciler
+    - mcp-maintainer-upgrade-manager
+
+skills:
+  external_dirs:
+    - "<EAO_REPO>/skills/shared/eao-resource-intake"
+    - "<EAO_REPO>/skills/shared/eao-department-provisioning"
+    - "<EAO_REPO>/skills/shared/eao-support"
+    - "<EAO_REPO>/skills/shared/eao-upgrade"
+  project_discovery: false
+  inline_shell: false
+  guard_agent_created: true
+  write_approval: false
+  creation_nudge_interval: 0
+
+curator:
+  enabled: false
+
+mcp_servers:
+  maintainer-weknora:
+    command: "<HERMES_PYTHON>"
+    args:
+      - "<WEKNORA_MCP_SERVER>"
+    env:
+      WEKNORA_API_KEY: "${WEKNORA_API_KEY}"
+      WEKNORA_BASE_URL: "${WEKNORA_BASE_URL}"
+    tools:
+      include:
+        - list_knowledge_bases
+        - get_knowledge_base
+        - hybrid_search
+        - list_knowledge
+        - get_knowledge
+        - list_chunks
+        - create_knowledge_from_text
+      resources: false
+      prompts: false
+
+  maintainer-weknora-wiki:
+    command: "<HERMES_PYTHON>"
+    args:
+      - "<EAO_REPO>/infrastructure/weknora/wiki_mcp.py"
+    env:
+      WEKNORA_BASE_URL: "${WEKNORA_BASE_URL}"
+      EAIO_WEKNORA_WIKI_KB_ID: "${EAIO_WEKNORA_WIKI_KB_ID}"
+      EAIO_WEKNORA_WIKI_API_KEY_FILE: "${EAIO_WEKNORA_WIKI_API_KEY_FILE}"
+      EAIO_WEKNORA_WIKI_MUTATIONS: "full"
+    tools:
+      include:
+        - wiki_search
+        - wiki_read_page
+        - wiki_index_view
+        - wiki_create_page
+        - wiki_update_page
+        - wiki_append_page
+      resources: false
+      prompts: false
+
+  maintainer-web-research:
+    command: "${EAIO_WEB_RESEARCH_BIN}"
+    args: []
+    env:
+      FIRECRAWL_API_KEY: "${FIRECRAWL_API_KEY}"
+      EAIO_OBSCURA_BIN: "${EAIO_OBSCURA_BIN}"
+      EAIO_OBSCURA_STORAGE_DIR: "${EAIO_OBSCURA_STORAGE_DIR}"
+      EAIO_CLOAKBROWSER_PYTHON: "${EAIO_CLOAKBROWSER_PYTHON}"
+      EAIO_CLOAKBROWSER_WORKER: "${EAIO_CLOAKBROWSER_WORKER}"
+      EAIO_CLOAKBROWSER_STORAGE_DIR: "${EAIO_CLOAKBROWSER_STORAGE_DIR}"
+      EAIO_CLOAKBROWSER_VERSION: "${EAIO_CLOAKBROWSER_VERSION}"
+    tools:
+      include:
+        - web_search
+        - web_fetch
+      resources: false
+      prompts: false
+
+  mcp-maintainer-department-reconciler:
+    command: "<HERMES_PYTHON>"
+    args:
+      - "<EAO_REPO>/infrastructure/department-reconciler/server.py"
+    env:
+      EAIO_DEPARTMENT_RECONCILER_ENABLED: "<true|false>"
+      EAIO_SELF_EVOLUTION_RECONCILER_ENABLED: "<true|false>"
+      EAIO_REPO_ROOT: "<EAO_REPO>"
+      EAIO_HERMES_HOME: "<HERMES_HOME>"
+      EAIO_HERMES_BIN: "<HERMES_BIN>"
+      EAIO_DOCKER_BIN: "<DOCKER_BIN>"
+      EAIO_OPENWEBUI_CONTAINER: "<OPENWEBUI_CONTAINER>"
+      EAIO_OPENWEBUI_URL: "<OPENWEBUI_URL>"
+      EAIO_HERMES_OPENWEBUI_BASE_URL: "<HERMES_OPENWEBUI_BASE_URL>"
+    tools:
+      include:
+        - reconcile_department
+        - reconcile_profile_self_evolution
+      resources: false
+      prompts: false
+
+  maintainer-upgrade-manager:
+    command: "<HERMES_PYTHON>"
+    args:
+      - "<EAO_REPO>/infrastructure/upgrade-manager/server.py"
+    timeout: 2400
+    connect_timeout: 10
+    env:
+      EAIO_UPGRADE_MANAGER_ENABLED: "<true|false>"
+      EAIO_UPGRADE_MANAGER_PRODUCTION_MUTATION_ENABLED: "<true|false>"
+      EAIO_REPO_ROOT: "<EAO_REPO>"
+      EAIO_OPENWEBUI_RUNTIME_DIR: "<OPENWEBUI_RUNTIME_DIR>"
+      EAIO_OPENWEBUI_COMPOSE_FILE: "<OPENWEBUI_COMPOSE_FILE>"
+      EAIO_DOCKER_BIN: "<DOCKER_BIN>"
+      EAIO_OPENWEBUI_CONTAINER: "<OPENWEBUI_CONTAINER>"
+      EAIO_OPENWEBUI_COMPOSE_PROJECT: "<OPENWEBUI_COMPOSE_PROJECT>"
+      EAIO_OPENWEBUI_COMPOSE_SERVICE: "<OPENWEBUI_COMPOSE_SERVICE>"
+      EAIO_UPGRADE_STATE_DIR: "<UPGRADE_STATE_DIR>"
+      EAIO_UPGRADE_BACKUP_ROOT: "<UPGRADE_BACKUP_ROOT>"
+      EAIO_HERMES_HOME: "<HERMES_HOME>"
+      EAIO_HERMES_REPO: "<HERMES_REPO>"
+      EAIO_HERMES_BIN: "<HERMES_BIN>"
+      EAIO_HERMES_PYTHON: "<HERMES_PYTHON>"
+      EAIO_HERMES_UV_BIN: "<HERMES_UV_BIN>"
+      EAIO_HERMES_GATEWAY_HOST: "<HERMES_GATEWAY_HOST>"
+      EAIO_HERMES_GATEWAY_PORT: "<HERMES_GATEWAY_PORT>"
+      EAIO_HERMES_GATEWAY_HEALTH_URL: "<HERMES_GATEWAY_HEALTH_URL>"
+      EAIO_HERMES_OPENWEBUI_GATEWAY_HEALTH_URL: "<HERMES_OPENWEBUI_GATEWAY_HEALTH_URL>"
+      EAIO_HERMES_UPGRADE_STATE_DIR: "<HERMES_UPGRADE_STATE_DIR>"
+      EAIO_HERMES_UPGRADE_BACKUP_ROOT: "<HERMES_UPGRADE_BACKUP_ROOT>"
+      EAIO_WEKNORA_RUNTIME_DIR: "<WEKNORA_RUNTIME_DIR>"
+      EAIO_WEKNORA_COMPOSE_OVERRIDE: "<WEKNORA_EAO_COMPOSE_OVERRIDE>"
+      EAIO_WEKNORA_UPGRADE_STATE_DIR: "<WEKNORA_UPGRADE_STATE_DIR>"
+      EAIO_WEKNORA_UPGRADE_BACKUP_ROOT: "<WEKNORA_UPGRADE_BACKUP_ROOT>"
+      EAIO_WEKNORA_UPGRADE_PRODUCTION_MUTATION_ENABLED: "<true|false>"
+    tools:
+      include:
+        - check_openwebui_upgrade
+        - prepare_openwebui_upgrade
+        - apply_openwebui_upgrade
+        - verify_openwebui_upgrade
+        - rollback_openwebui_upgrade
+        - check_hermes_upgrade
+        - prepare_hermes_upgrade
+        - apply_hermes_upgrade
+        - verify_hermes_upgrade
+        - rollback_hermes_upgrade
+        - check_weknora_upgrade
+        - prepare_weknora_upgrade
+        - apply_weknora_upgrade
+        - verify_weknora_upgrade
+        - rollback_weknora_upgrade
+      resources: false
+      prompts: false
+
+  maintainer-toolscout:
+    command: "${EAIO_TOOLSCOUT_BIN}"
+    args:
+      - mcp
+      - serve
+    env:
+      TOOLSCOUT_AGENT_NAME: eao-maintainer
+    tools:
+      include:
+        - advise_tool_use
+        - query_registry
+        - detect_candidates
+        - check_conflicts
+        - doctor
+      resources: false
+      prompts: false
+
+
+# Autonomous Skill mutation is limited to this Profile's learned-* namespace.
+plugins:
+  enabled:
+    - eao-skill-mutation-guard
+  entries:
+    eao-skill-mutation-guard:
+      settings:
+        profile: maintainer
+        learning_root: "<MAINTAINER_PROFILE_SKILLS_DIR>"
+        allowed_namespace: learned-
+        source_repair_roots:
+          - "<EAO_REPO>/skills/shared/department"
+
+# Explicitly absent from maintainer:
+# - ToolScout persistent memory tools
+# - raw Firecrawl / Obscura / CloakBrowser tools
+# - generic browser
+# - terminal / shell
+# - arbitrary filesystem
+# - package manager
+# - Docker / SSH / sudo/root
+# - repository mutation
+# - default/admin switching

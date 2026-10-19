@@ -1,0 +1,23 @@
+diff --git a/tools/skill_manager_tool.py b/tools/skill_manager_tool.py
+index 1d183319e53..ac907230e3f 100644
+--- a/tools/skill_manager_tool.py
++++ b/tools/skill_manager_tool.py
+@@ -88,0 +89,9 @@ def _skill_lock_path(name: str) -> Path:
++    candidate = _skills_dir() / Path(name).name
++    # A repository-managed Skill can be bound into more than one Profile.
++    # Serialise writes by the real source location, not by Profile-local name,
++    # so two employees cannot silently overwrite each other's refinements.
++    if candidate.is_symlink() and (candidate / "SKILL.md").is_file():
++        from hermes_constants import get_default_hermes_root
++        source_id = str(candidate.resolve(strict=True))
++        digest = hashlib.sha256(source_id.encode("utf-8", "surrogatepass")).hexdigest()
++        return get_default_hermes_root() / ".skill-source-locks" / f"{digest}.lock"
+@@ -215,0 +225,8 @@ def _iter_skill_dirs(root: Path):
++    # Path.rglob deliberately does not descend into directory symlinks.
++    # Profile-bound repository Skills use direct symlinks; enumerate only
++    # first-level links, never recursively walk arbitrary linked trees.
++    for entry in root.iterdir():
++        if entry.is_symlink() and entry.is_dir():
++            skill_md = entry / "SKILL.md"
++            if skill_md.is_file() and not is_excluded_skill_path(skill_md):
++                yield entry
