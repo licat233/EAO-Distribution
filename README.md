@@ -210,3 +210,49 @@ migration-safe component snapshots, post-upgrade acceptance and rollback.
 **This is intentionally not a fake production upgrader.** The Ubuntu Release
 Manifest is still \`draft\`; the manager must not silently select upstream
 \`latest\`, or modify an existing ARMOR/Sunylive production deployment.
+
+## Certified component upgrade bridge (not enabled for this draft)
+
+\`runtime-upgrade.sh\` is **separate** from \`upgrade.sh\`: the latter stages
+and switches immutable **files only**. The former delegates actual service and
+data upgrades to the existing bounded Upgrade Manager modules for Open WebUI,
+WeKnora and Hermes. Unlike ARMOR's reference maintenance mode, the customer
+bridge reads both the **active** and **target certified** EAO Release Manifests
+plus their expected SHA-256 hashes; each component must match its exact pinned
+tag/version/commit. The bridge refuses any \`draft\` manifest.
+
+The customer workflow is \`plan → prepare → apply → verify → rollback\`, one
+component at a time. The existing managers own temporary candidate rehearsal,
+cold database/data-volume snapshots, container upgrade, verification and
+application-data rollback. The bridge records the exact manager transaction
+backup ID, refuses a retry after an ambiguous failure, and leaves overall
+EAO Runtime State acceptance open until employees pass the end-to-end suite.
+Hermes **live apply and rollback remain restricted to the existing detached
+Maintainer MCP approval gate**; customer mode can prepare/verify an exact commit
+but may not bypass that boundary through a CLI shortcut.
+
+Example read-only customer Release comparison, after two real certified
+manifests have been provided (this repository DOES NOT contain one yet):
+
+\`\`\`bash
+./runtime-upgrade.sh plan --component weknora \
+  --active-manifest /etc/eao/releases/active.yaml \
+  --target-manifest /etc/eao/releases/target.yaml \
+  --active-sha256 <active-release-sha256> \
+  --target-sha256 <target-release-sha256>
+\`\`\`
+
+For actual mutation, the authorized operator must first configure the
+deployment-specific \`EAIO_*\` runtime locations accepted by the existing
+Upgrade Manager, supply a mode-0700 upgrade state directory, obtain a
+successful exact-commit prepare receipt and explicitly confirm mutation.
+There is **no** certification of the current Ubuntu adapter as an upgrade
+target: the existing Open WebUI compatibility assertions originate in ARMOR's
+reference runtime, and current Docker paths/state may differ on Linux.
+Certification must include real frozen-target rehearsal, database/volume
+restore, Hermes multiplex Gateway and employee RAG end-to-end acceptance.
+
+**Not production-ready:** the current selected Ubuntu 26.04 Release is still
+\`draft\`; changing a YAML status flag is not a substitute for signed-off
+acceptance. No ARMOR or Sunylive production environment is modified by the
+distribution publication.

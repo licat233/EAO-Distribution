@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+: "${EAIO_REPO_ROOT:=$REPO_ROOT}"
+export EAIO_REPO_ROOT
+
+exec python3 "$REPO_ROOT/infrastructure/upgrade-manager/weknora.py" "$@"

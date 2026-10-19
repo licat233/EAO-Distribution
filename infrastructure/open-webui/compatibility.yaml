@@ -1,0 +1,243 @@
+schema_version: 1
+
+versions:
+  v0.11.4:
+    status: accepted
+    dockerfile: Dockerfile
+    required_patches:
+      - patches/openwebui-v0.11.4-followup-input.py
+      - patches/openwebui-v0.11.4-ios-ime-input.py
+      - patches/openwebui-v0.11.4-service-unavailable.py
+      - patches/openwebui-v0.11.4-startup-title.py
+      - patches/openwebui-v0.11.4-qwen3-asr.py
+      - patches/openwebui-v0.11.4-default-locale.py
+      - patches/openwebui-v0.11.4-opencodex-images.py
+      - patches/openwebui-v0.11.4-completed-status.py
+      - patches/openwebui-v0.11.4-initial-title-model.py
+      - patches/openwebui-v0.11.4-file-delivery-original-content.py
+      - patches/openwebui-v0.11.4-file-delivery-modal.py
+      - patches/install-eao-frontend-version-gate.py
+    required_tests:
+      - test_frontend_version_gate.py
+      - test_eao_assistant_progress_filter.py
+      - test_eao_admin_knowledge_action.py
+      - test_eao_file_delivery_filter.py
+      - test_v0114_file_delivery_original_content_patch.py
+      - test_v0114_file_delivery_modal_patch.py
+      - test_v0114_initial_title_patch.py
+    image_assertions:
+      - id: frontend-startup-assets-versioned
+        path: /app/build/index.html
+        contains:
+          - "?eao-"
+          - "href=\"/static/custom.css?v=eao-"
+          - "eao-frontend-update-notice"
+          - "window.addEventListener('focus'"
+      - id: file-delivery-original-content-redaction
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "EAO internal current-chat delivery directives are transport"
+          - "EAO_FILE_DELIVERY:nas:v1:"
+      - id: file-delivery-modal-notice
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "此文件为 EAO 交付附件，未建立文本索引。"
+          - "请使用“预览”查看原文件或下载。"
+      - id: file-delivery-download-action
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "eaoDownload.textContent=\"下载\""
+          - "/content/${encodeURIComponent(n)}"
+
+  v0.12.0:
+    status: accepted
+    dockerfile: Dockerfile.v0.12.0
+    required_patches:
+      - patches/openwebui-v0.12.0.py
+      - patches/openwebui-v0.12.0-service-unavailable.py
+      - patches/install-eao-frontend-version-gate-v0.12.0.py
+    required_tests:
+      - test_v0120_compatibility.py
+      - test_frontend_version_gate.py
+      - test_eao_file_delivery_filter.py
+      - test_eao_assistant_progress_filter.py
+    image_assertions:
+      - id: brand-and-cache-gate
+        path: /app/build/index.html
+        contains:
+          - "<title>Enterprise AI Office</title>"
+          - "eao-default-locale"
+          - "EAO_SERVICE_UNAVAILABLE_FETCH_GUARD"
+          - "href=\"/manifest.json?v=eao-brand-v9\""
+          - "href=\"/static/custom.css?v=eao-"
+          - "eao-frontend-update-notice"
+      - id: delivery-original-content-redaction
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "EAO_FILE_DELIVERY:nas:v1:"
+          - "original_content = re.sub"
+      - id: qwen3-asr-audio-package
+        path: /app/backend/open_webui/routers/audio/__init__.py
+        contains:
+          - "'<asr_text>' in text"
+          - "r.json(content_type=None)"
+          - "Simplified Chinese (zh-CN)"
+          - "payload['prompt']"
+      - id: title-context-model
+        path: /app/backend/open_webui/main.py
+        contains:
+          - "'model': model,"
+          - "'/static/web-app-manifest-512x512-maskable.png?v=eao-brand-v9'"
+      - id: file-delivery-modal
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "此文件为 EAO 交付附件，未建立文本索引。"
+          - "eaoDownload.textContent=\"下载\""
+          - "/content/${encodeURIComponent(name)}"
+      - id: mobile-and-completion
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "insertFollowUpPrompt"
+          - "Assistant is working…"
+          - "navigator.maxTouchPoints>1"
+      - id: cancelled-status-backend
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "prior_statuses = existing.get('statusHistory')"
+          - "'statusHistory': cancelled_statuses"
+      - id: cancelled-status-frontend
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - 'else if(Kt==="chat:tasks:cancel"){Array.isArray(Et.statusHistory)'
+
+  v0.12.2:
+    status: accepted
+    dockerfile: Dockerfile.v0.12.2
+    required_patches:
+      - patches/openwebui-v0.12.2.py
+      - patches/openwebui-v0.12.2-service-unavailable.py
+      - patches/install-eao-frontend-version-gate-v0.12.2.py
+    required_tests:
+      - test_v0122_compatibility.py
+      - test_frontend_version_gate.py
+      - test_eao_file_delivery_filter.py
+      - test_eao_assistant_progress_filter.py
+    image_assertions:
+      - id: brand-and-cache-gate
+        path: /app/build/index.html
+        contains:
+          - "<title>Enterprise AI Office</title>"
+          - "EAO_SERVICE_UNAVAILABLE_FETCH_GUARD"
+          - "href=\"/manifest.json?v=eao-brand-v9\""
+          - "href=\"/static/custom.css?v=eao-"
+          - "eao-frontend-update-notice"
+      - id: delivery-original-content-redaction
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "EAO_FILE_DELIVERY:nas:v1:"
+          - "original_content = re.sub"
+      - id: qwen3-asr-audio-package
+        path: /app/backend/open_webui/routers/audio/__init__.py
+        contains:
+          - "'<asr_text>' in text"
+          - "r.json(content_type=None)"
+          - "Simplified Chinese (zh-CN)"
+          - "payload['prompt']"
+      - id: title-context-model
+        path: /app/backend/open_webui/main.py
+        contains:
+          - "'model': model,"
+          - "'/static/web-app-manifest-512x512-maskable.png?v=eao-brand-v9'"
+      - id: file-delivery-modal
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "此文件为 EAO 交付附件，未建立文本索引。"
+          - "eaoDownload.textContent=\"下载\""
+          - "/content/${encodeURIComponent(name)}"
+      - id: mobile-and-completion
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "get followUpSuggestion(){return ((o()?.insertFollowUpPrompt)"
+          - "Assistant is working…"
+          - "navigator.maxTouchPoints>1"
+      - id: cancelled-status-backend
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "prior_statuses = existing.get('statusHistory')"
+          - "'statusHistory': cancelled_statuses"
+      - id: cancelled-status-frontend
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - 'else if(Ot==="chat:tasks:cancel"){Array.isArray(sr.statusHistory)'
+
+  v0.12.3:
+    status: accepted
+    dockerfile: Dockerfile.v0.12.3
+    required_patches:
+      - patches/openwebui-v0.12.3.py
+      - patches/openwebui-v0.12.3-service-unavailable.py
+      - patches/install-eao-frontend-version-gate-v0.12.3.py
+    required_tests:
+      - test_v0123_compatibility.py
+      - test_frontend_version_gate.py
+      - test_eao_file_delivery_filter.py
+      - test_eao_assistant_progress_filter.py
+    image_assertions:
+      - id: brand-and-cache-gate
+        path: /app/build/index.html
+        contains:
+          - "<title>Enterprise AI Office</title>"
+          - "EAO_SERVICE_UNAVAILABLE_FETCH_GUARD"
+          - "href=\"/manifest.json?v=eao-brand-v9\""
+          - "href=\"/static/custom.css?v=eao-"
+          - "eao-frontend-update-notice"
+      - id: delivery-original-content-redaction
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "EAO_FILE_DELIVERY:nas:v1:"
+          - "original_content = re.sub"
+      - id: qwen3-asr-audio-package
+        path: /app/backend/open_webui/routers/audio/__init__.py
+        contains:
+          - "'<asr_text>' in text"
+          - "r.json(content_type=None)"
+          - "Simplified Chinese (zh-CN)"
+          - "payload['prompt']"
+      - id: title-context-model
+        path: /app/backend/open_webui/main.py
+        contains:
+          - "'model': model,"
+          - "'/static/web-app-manifest-512x512-maskable.png?v=eao-brand-v9'"
+      - id: file-delivery-modal
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "此文件为 EAO 交付附件，未建立文本索引。"
+          - "eaoDownload.textContent=\"下载\""
+          - "/content/${encodeURIComponent(name)}"
+      - id: mobile-and-completion
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - "get followUpSuggestion(){return ((o()?.insertFollowUpPrompt)"
+          - '?r(br):""}'
+          - "Assistant is working…"
+          - "navigator.maxTouchPoints>1"
+      - id: cancelled-status-backend
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "prior_statuses = existing.get('statusHistory')"
+          - "'statusHistory': cancelled_statuses"
+      - id: cancelled-status-frontend
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - 'else if(Vt==="chat:tasks:cancel"){Array.isArray(yt.statusHistory)'
+      - id: native-locale-preference
+        glob: /app/build/_app/immutable/**/*.js
+        contains:
+          - '!localStorage.locale'
+          - 'O.default_locale?O.default_locale:'
+          - 'await Ln(Me)'
+      - id: image-gateway-loopback-host
+        path: /app/backend/open_webui/routers/images.py
+        contains:
+          - "hostname == 'host.docker.internal'"
+          - "headers['Host'] = f'localhost:"
