@@ -1332,7 +1332,11 @@ def _restore_database(backup: Path) -> None:
     _run(
         [
             _docker(), "exec", _postgres_container(), "sh", "-lc",
-            'dropdb --if-exists --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"',
+            # ParadeDB may precreate its "paradedb" schema in template1.
+            # Restoring a full custom-format backup into that template fails
+            # with duplicate-schema errors. Use pristine template0 so the
+            # archived DDL is the sole authority for the restored database.
+            'dropdb --if-exists --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -T template0 -U "$POSTGRES_USER" "$POSTGRES_DB"',
         ],
         timeout=120,
     )
@@ -1340,7 +1344,7 @@ def _restore_database(backup: Path) -> None:
         [
             _docker(), "exec", "-i", _postgres_container(),
             "pg_restore", "-U", user, "-d", db,
-            "--no-owner", "--no-privileges",
+            "--no-owner", "--no-privileges", "--exit-on-error",
         ],
         dump,
         timeout=600,

@@ -1,6 +1,6 @@
 {
   "artifact_kind": "EAO-Distribution-Ubuntu-QUALIFICATION-CANDIDATE",
-  "export_source_commit": "0219cacffa0f8a4d7cbfd53faf379f907eae784a",
+  "export_source_commit": "34d2d87f005a0c2d4e22f989a4f75acb3ec46135",
   "files": {
     "LICENSE": "9c749a99fc325ceda487588c6182f54fe7be5042451aa0f0eb09d2dae4c8496e",
     "README.md": "7d83555626ba74520d6ef507ea5d029ed6aa71d0e26643c5af6d852d643ae141",
@@ -98,7 +98,7 @@
     "infrastructure/upgrade-manager/hermes.py": "848710c4cd92384bf98a78f622d3ca556e41c8c5dde59327cd745462db70ddf5",
     "infrastructure/upgrade-manager/openwebui.py": "754f0aee62e6dbfb4fdb880bce01722878298fce37501e5f60d020e65f920342",
     "infrastructure/upgrade-manager/release_pins.py": "18dbc2a0ce3367953593819d72392c7334115434e6162e67d6b570867cb1b4ff",
-    "infrastructure/upgrade-manager/weknora.py": "faf3f2cb4cbb6fa412645893396a1ec5b7f1eed33348c9a0d2c033a1c6a843cf",
+    "infrastructure/upgrade-manager/weknora.py": "b65403963f5778569ed20b5688989c9a379aa0224011afb13209e85ddfcc86ab",
     "infrastructure/weknora/PROVISIONING.md": "3d00e01af0c760ce18606f8fa433421811f430433b1d04b8ea1e8a7a9a9b4e31",
     "infrastructure/weknora/README.md": "ae00366cce4dffb9389860af7c5cee981b111e7263aba5e9d2fcaf42044fb0b9",
     "infrastructure/weknora/docker-compose.eaio.override.yml": "2fe35ce54e1fe6dd48c07f90d195d6ae548b10e8a544031a67f71803785c294d",
