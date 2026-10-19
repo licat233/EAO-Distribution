@@ -107,7 +107,7 @@ def bundle(root: Path, dest: Path, allowlist: Path) -> dict:
         p = dest / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
-        if name in ("install.sh", "upgrade.sh"):
+        if p.suffix == ".sh" and p.parent == dest:
             p.chmod(0o755)
     (dest / "EAO-DISTRIBUTION.json").write_text(
         json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
+# EAO Distribution qualification-only artifact transaction command.
+# NOT a running-service or database upgrader.
 set -euo pipefail
-echo 'BLOCKED: there is no certified EAO Distribution release upgrade path yet.' >&2
-echo 'Existing Open WebUI, WeKnora, Hermes and company data will not be changed.' >&2
-exit 2
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+exec python3 "$ROOT/scripts/eao-distribution-transaction.py" "$@"

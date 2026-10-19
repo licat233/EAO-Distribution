@@ -175,3 +175,38 @@ and authenticates with a per-profile \`retrieve\`-only WeKnora key. It has no
 create/update/delete knowledge tools. Both the key and KB ID remain outside
 Git, in mode-0600 local files. This is a bounded, reuse-oriented adapter, not
 a parallel enterprise knowledge store.
+
+## Exact artifact staging, selection and rollback (qualification only)
+
+\`upgrade.sh\` is now a bounded **distribution artifact** transaction entry
+for approved, isolated Ubuntu qualification work. It does **not** upgrade or
+restart running containers, gateways, databases, employee roles, or Skills.
+There is no production runtime upgrade authority in this draft release.
+
+The dedicated \`--state-root\` must be an owner-only, mode-0700 directory
+**outside the distribution checkout**, e.g. \`/home/eao/qual-release-state\`.
+Choose one stable state root for all commands. Never point it at a NAS share
+or a production data directory.
+
+\`\`\`bash
+./upgrade.sh stage --qualification \
+  --state-root /home/eao/qual-release-state --source "$PWD"
+./upgrade.sh status --state-root /home/eao/qual-release-state
+./upgrade.sh select --qualification \
+  --state-root /home/eao/qual-release-state --artifact-id <64-char-staged-id>
+./rollback.sh --qualification \
+  --state-root /home/eao/qual-release-state --transaction-id <recorded-32-char-id>
+\`\`\`
+
+Staging rejects extra files, symlinks, changed hashes, uncertified claims, and
+secret-adjacent unlisted payloads. Selection atomically changes only
+\`state-root/selected\`, never the running runtime. The transaction records the
+original artifact and only permits rollback while the target transaction is
+still the selected one. \`rollback.sh\` does not restore an application data
+backup. For real service upgrades use the existing version-specific EAO
+Upgrade Manager and the exact certified Release A → B contract, with
+migration-safe component snapshots, post-upgrade acceptance and rollback.
+
+**This is intentionally not a fake production upgrader.** The Ubuntu Release
+Manifest is still \`draft\`; the manager must not silently select upstream
+\`latest\`, or modify an existing ARMOR/Sunylive production deployment.
