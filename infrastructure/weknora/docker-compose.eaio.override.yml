@@ -1,4 +1,4 @@
-name: weknora
+name: ${EAIO_WEKNORA_PROJECT:-weknora}
 
 # Enterprise AI Office WeKnora runtime hardening override.
 # Apply together with the pinned upstream WeKnora docker-compose.yml.
@@ -12,8 +12,18 @@ name: weknora
 # the validated v0.8.0 / v0.8.2 / v0.8.3 template shape changes.
 services:
   frontend:
+    container_name: ${EAIO_WEKNORA_FRONTEND_CONTAINER:-WeKnora-frontend}
     volumes:
       - ./eao-adapter/frontend-entrypoint.sh:/eao/frontend-entrypoint.sh:ro
     entrypoint:
       - /bin/sh
       - /eao/frontend-entrypoint.sh
+
+  app:
+    container_name: ${EAIO_WEKNORA_APP_CONTAINER:-WeKnora-app}
+  docreader:
+    container_name: ${EAIO_WEKNORA_DOCREADER_CONTAINER:-WeKnora-docreader}
+  postgres:
+    container_name: ${EAIO_WEKNORA_POSTGRES_CONTAINER:-WeKnora-postgres}
+  redis:
+    container_name: ${EAIO_WEKNORA_REDIS_CONTAINER:-WeKnora-redis}

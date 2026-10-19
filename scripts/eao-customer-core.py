@@ -7,6 +7,7 @@ therefore it must never claim a finished Enterprise AI Office installation.
 """
 from __future__ import annotations
 import argparse
+import ipaddress
 import json
 import os
 import platform
@@ -114,11 +115,34 @@ def main():
     secrets = args.secrets_dir.resolve(strict=True)
     webui = secrets / "open-webui.env"
     weknora = secrets / "weknora.env"
-    require_env(webui, {"EAIO_EMPLOYEE_URL", "OPEN_WEBUI_SECRET_KEY",
-                        "OPEN_WEBUI_ADMIN_EMAIL", "OPEN_WEBUI_ADMIN_PASSWORD"})
     variables = require_env(weknora, {"DB_PASSWORD", "REDIS_PASSWORD",
                                       "JWT_SECRET", "SYSTEM_AES_KEY", "WEKNORA_VERSION",
                                       "FRONTEND_PORT", "APP_PORT"})
+    def optional_identity(values: dict, env_var: str):
+        raw = values.get(env_var, "")
+        if raw and not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]{2,80}", raw):
+            raise ValueError("Invalid isolated Docker identifier: " + env_var)
+
+    for key in ("EAIO_WEKNORA_PROJECT", "EAIO_WEKNORA_FRONTEND_CONTAINER",
+                "EAIO_WEKNORA_APP_CONTAINER", "EAIO_WEKNORA_DOCREADER_CONTAINER",
+                "EAIO_WEKNORA_POSTGRES_CONTAINER", "EAIO_WEKNORA_REDIS_CONTAINER"):
+        optional_identity(variables, key)
+    webui_variables = require_env(webui, {
+        "EAIO_EMPLOYEE_URL", "OPEN_WEBUI_SECRET_KEY",
+        "OPEN_WEBUI_ADMIN_EMAIL", "OPEN_WEBUI_ADMIN_PASSWORD",
+    })
+    for key in ("EAIO_OPENWEBUI_PROJECT", "EAIO_OPENWEBUI_CONTAINER"):
+        optional_identity(webui_variables, key)
+    bind = webui_variables.get("EAIO_WEBUI_BIND_IP", "127.0.0.1")
+    try:
+        address = ipaddress.ip_address(bind)
+    except ValueError:
+        raise ValueError("EAIO_WEBUI_BIND_IP must be an explicit local IP address") from None
+    if not (address.is_loopback or address.is_private):
+        raise ValueError("WebUI bind must remain private or loopback")
+    webui_port = webui_variables.get("EAIO_WEBUI_PORT", "3000")
+    if not webui_port.isdigit() or not 1 <= int(webui_port) <= 65535:
+        raise ValueError("EAIO_WEBUI_PORT must be a valid local port")
     if variables["WEKNORA_VERSION"] != "v0.8.3":
         raise ValueError("WeKnora version must be pinned at v0.8.3")
     for key in ("FRONTEND_PORT", "APP_PORT"):

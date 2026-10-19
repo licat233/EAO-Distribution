@@ -1,4 +1,4 @@
-name: eaio-openwebui
+name: ${EAIO_OPENWEBUI_PROJECT:-eaio-openwebui}
 
 # Ubuntu 26.04 Linux x86-64 Core qualification adapter.
 # Use this file ALONE (not merged with docker-compose.yml), which is the
@@ -9,12 +9,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.v0.12.3
-    image: eaio/open-webui:v0.12.3-branding
-    container_name: eaio-open-webui
+    image: ${EAIO_OPENWEBUI_IMAGE:-eaio/open-webui:v0.12.3-branding}
+    container_name: ${EAIO_OPENWEBUI_CONTAINER:-eaio-open-webui}
     ports:
       # Loopback by default. For explicitly approved LAN-only access set the
       # exact private-interface IP and firewall-allow only employee networks.
-      - "${EAIO_WEBUI_BIND_IP:-127.0.0.1}:3000:8080"
+      - "${EAIO_WEBUI_BIND_IP:-127.0.0.1}:${EAIO_WEBUI_PORT:-3000}:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:

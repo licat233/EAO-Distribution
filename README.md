@@ -256,3 +256,26 @@ restore, Hermes multiplex Gateway and employee RAG end-to-end acceptance.
 \`draft\`; changing a YAML status flag is not a substitute for signed-off
 acceptance. No ARMOR or Sunylive production environment is modified by the
 distribution publication.
+
+## Additional EAO instance on an isolated Ubuntu qualification host
+
+The Ubuntu Core Compose adapters now allow an explicit instance identity.
+This matters whenever the qualification host already runs any WebUI or
+WeKnora containers; never reuse the same ports or Docker container names.
+
+Store the following non-secret settings in the local protected env files
+outside this Git repository:
+
+- \`open-webui.env\`: \`EAIO_OPENWEBUI_PROJECT\`,
+  \`EAIO_OPENWEBUI_CONTAINER\`, \`EAIO_OPENWEBUI_IMAGE\`,
+  \`EAIO_WEBUI_BIND_IP=127.0.0.1\`, \`EAIO_WEBUI_PORT\`.
+- \`weknora.env\`: \`EAIO_WEKNORA_PROJECT\`, and distinct
+  \`EAIO_WEKNORA_{FRONTEND,APP,DOCREADER,POSTGRES,REDIS}_CONTAINER\`.
+  The existing \`FRONTEND_PORT\` and \`APP_PORT\` must also be unique
+  loopback host port mappings, e.g. \`127.0.0.1:18088\` and
+  \`127.0.0.1:19081\`.
+
+Only the customer-owned instance should be started, stopped, or upgraded.
+The reference ARMOR/Sunylive container names remain supported by default
+for fresh single-instance hosts. Any instance-specific paths and names
+must also be explicitly mapped into the native Upgrade Manager configuration.
