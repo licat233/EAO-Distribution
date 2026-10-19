@@ -67,7 +67,7 @@ def atomic_secrets(path: Path, data: dict[str, str]) -> None:
             f.write(k + "=" + val + "\n")
 
 
-def safe_config(path: Path, model: str, provider: str) -> None:
+def safe_config(path: Path, model: str, provider: str, *, mcp_python: Path | None = None) -> None:
     if path.is_symlink() or not path.is_file():
         raise ValueError("Expected Hermes generated config file missing")
     cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -79,6 +79,28 @@ def safe_config(path: Path, model: str, provider: str) -> None:
     cfg["memory"] = {**(cfg.get("memory") or {}),
                      "memory_enabled": False, "user_profile_enabled": False}
     cfg["platform_toolsets"] = {"api_server": ["skills"]}
+    if mcp_python is not None:
+        cfg["platform_toolsets"] = {"api_server": ["skills", "mcp-weknora"]}
+        cfg["mcp_servers"] = {
+            "weknora": {
+                "command": str(mcp_python),
+                "args": [str(ROOT / "infrastructure/weknora/retrieval_mcp.py")],
+                "env": {
+                    "WEKNORA_BASE_URL": "${WEKNORA_BASE_URL}",
+                    "WEKNORA_API_KEY": "${WEKNORA_API_KEY}",
+                    "EAIO_WEKNORA_KB_ID": "${EAIO_WEKNORA_KB_ID}",
+                },
+                "tools": {
+                    "include": ["hybrid_search"],
+                    "resources": False,
+                    "prompts": False,
+                },
+            }
+        }
+        cfg["skills"] = {
+            "external_dirs": [str(ROOT / "skills/shared/general/company-knowledge-answers")],
+            "project_discovery": False,
+        }
     # Only the trusted Profile API is exposed to Open WebUI.
     # Do not automatically grant terminal, coding or unapproved MCP tools.
     tmp = path.with_name(path.name + ".eaio-tmp")
@@ -132,6 +154,33 @@ def main() -> None:
         raise ValueError("Hermes default/general API keys must be distinct and at least 24 characters")
     model = required(settings, "HERMES_MODEL_ID")
     provider = required(settings, "HERMES_MODEL_PROVIDER")
+    # The Company Pack defines Desired State. Secret input may carry the
+    # provider credential, but must not silently select a different model.
+    desired = company.get("models", {}).get("hermes", {})
+    role = (desired.get("role_tiers") or {}).get("MAIN")
+    tier = (desired.get("model_tiers") or {}).get(role)
+    if not isinstance(tier, dict):
+        raise ValueError("Missing MAIN model tier in the Company Pack")
+    if tier.get("model") != model or tier.get("provider") != provider:
+        raise ValueError("Hermes model/provider conflicts with Company Pack desired state")
+    network = company.get("core_network", {}).get("hermes", {}).get("shared_listener", {})
+    if network.get("bind_host") not in (None, host := settings.get("API_SERVER_HOST")):
+        raise ValueError("Hermes bind IP conflicts with Company Pack")
+    if network.get("port") not in (None, int(settings.get("API_SERVER_PORT", "0"))):
+        raise ValueError("Hermes port conflicts with Company Pack")
+    provider_vars = {
+        "openai-api": "OPENAI_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+    }
+    if provider not in provider_vars:
+        raise ValueError(
+            "This noninteractive candidate supports only explicit API-key providers; "
+            "native OAuth/custom providers require a separately accepted auth adapter"
+        )
+    provider_key = required(settings, "HERMES_PROVIDER_API_KEY")
+    if len(provider_key) < 16:
+        raise ValueError("Missing authorized provider API credential")
     host = required(settings, "API_SERVER_HOST")
     port = required(settings, "API_SERVER_PORT")
     if not re.fullmatch(r"\d{2,5}", port) or not 1 <= int(port) <= 65535:
@@ -194,10 +243,23 @@ def main() -> None:
     if not profile_env.is_file() or profile_env.is_symlink():
         raise ValueError("Hermes did not create the expected Profile credential placeholder")
     profile_env.unlink()
+    kb_file = secrets_dir / "weknora-general-kb-id"
+    if not kb_file.is_file() or kb_file.is_symlink():
+        raise ValueError("The scoped WeKnora runtime KB ID must be provisioned first")
+    if stat.S_IMODE(kb_file.stat().st_mode) & 0o077:
+        raise ValueError("WeKnora KB ID file must be owner-only")
+    kb_id = kb_file.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,128}", kb_id):
+        raise ValueError("Invalid WeKnora runtime KB ID")
     atomic_secrets(profile_env, {"API_SERVER_KEY": key_general,
+        provider_vars[provider]: provider_key,
+        "EAIO_WEKNORA_KB_ID": kb_id,
         "WEKNORA_BASE_URL": required(settings, "WEKNORA_BASE_URL"),
         "WEKNORA_API_KEY": required(settings, "WEKNORA_READ_API_KEY")})
-    safe_config(target / "config.yaml", model, provider)
+    runtime_python = checkout / ".hermes/bin/python"
+    if not runtime_python.is_file():
+        raise ValueError("Pinned Hermes runtime Python unavailable for WeKnora MCP")
+    safe_config(target / "config.yaml", model, provider, mcp_python=runtime_python)
     soul = ROOT / "profiles/general/SOUL.md"
     if (target / "SOUL.md").exists():
         (target / "SOUL.md").unlink()

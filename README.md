@@ -129,3 +129,49 @@ Core containers → Owner → WeKnora model/KB → scoped retrieval key →
 Hermes native Profile/Gateway → Open WebUI employee group/model binding →
 functional acceptance. Current draft does not certify that sequence as
 production-ready.
+
+## Employee-to-knowledge qualification entry
+
+Run \`./qualify-eao.sh --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials\`
+for a **non-mutating plan**. The full qualification-only \`--apply\` lane is
+allowed only on an authorized **empty** Ubuntu 26.04 amd64 host, and runs:
+WeKnora and WebUI Core → WeKnora owner → embedding and KB → scoped retrieval
+key/KB runtime ID → official pinned Hermes + General profile → native Gateway →
+Open WebUI groups/Profile ACL → one isolated test employee → synthetic chat
+with sourced WeKnora marker.
+
+The protected \`hermes.env\` file requires an authorized API-key provider:
+\`HERMES_MODEL_PROVIDER\` (currently \`openai-api\`, \`openrouter\` or
+\`anthropic\`), \`HERMES_MODEL_ID\`, and \`HERMES_PROVIDER_API_KEY\`.
+Unsupported OAuth/custom-provider setup is not silently marked ready.
+It also requires distinct \`HERMES_CONTROL_API_KEY\` and
+\`HERMES_GENERAL_API_KEY\` values, \`API_SERVER_HOST\` (an approved private
+bridge-reachable IP), \`API_SERVER_PORT\` and \`WEKNORA_BASE_URL\`.
+The protected \`provision.env\` must set \`HERMES_GENERAL_BASE_URL\` to
+\`http://host.docker.internal:<the-gateway-port>/p/general/v1\`.
+
+The protected \`employee-test.env\` must contain
+\`WEBUI_EMPLOYEE_EMAIL\`, \`WEBUI_EMPLOYEE_PASSWORD\`,
+\`WEBUI_EMPLOYEE_NAME\`. The employee account is created only on an authorized
+qualification host, with the ordinary \`user\` role; no wildcard Model grants.
+The real company must separately authorize its own identity management.
+
+Run the \`--phase prepare --apply\` qualification lane on the authorized,
+empty host to bring up the platform and employee test account. **After** the
+Company Knowledge KB exists, ingest and index a harmless synthetic document
+containing a unique non-secret marker. Then invoke
+\`./qualify-eao.sh --qualification --apply --phase accept --company
+/etc/eao/company.yaml --secrets-dir /etc/eao/credentials --question
+"<synthetic question>" --expected-marker "<synthetic marker>"\`.
+This sends the same benign question through employee Open WebUI/Hermes
+and the scoped WeKnora hybrid-search endpoint. It does **not** declare
+production certification, browser rendering, or saved-chat attachment
+acceptance. In a future certified customer installer the synthetic fixture
+and its bounded cleanup can be fully automated; it must not be simulated.
+
+The new \`infrastructure/weknora/retrieval_mcp.py\` exposes **only**
+\`hybrid_search\`, always restricts queries to the one verified runtime KB ID,
+and authenticates with a per-profile \`retrieve\`-only WeKnora key. It has no
+create/update/delete knowledge tools. Both the key and KB ID remain outside
+Git, in mode-0600 local files. This is a bounded, reuse-oriented adapter, not
+a parallel enterprise knowledge store.

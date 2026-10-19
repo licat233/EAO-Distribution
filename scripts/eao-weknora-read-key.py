@@ -147,6 +147,18 @@ def main():
     kb_id = mod.required(kb.get("id"), "Runtime KB id")
     provision(api, tenant, kb_id, key_name,
               credentials / "weknora-general-key", apply=args.apply)
+    if args.apply:
+        kb_path = credentials / "weknora-general-kb-id"
+        if kb_path.is_symlink():
+            raise ValueError("KB identity file cannot be a symlink")
+        if kb_path.exists():
+            if (stat.S_IMODE(kb_path.stat().st_mode) & 0o077
+                    or kb_path.read_text(encoding="utf-8").strip() != kb_id):
+                raise ValueError("Existing KB identity file conflicts with company selection")
+        else:
+            fd = os.open(str(kb_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as file:
+                file.write(kb_id + chr(10))
     print("GENERAL_KB_KEY_SCOPED; CHAT_INTEGRATION_STILL_PENDING")
 
 
