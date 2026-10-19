@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -40,6 +41,15 @@ def bootstrap(api, email: str, password: str, display: str,
     return mod.token_of(login, "WeKnora")
 
 
+def validate_owner_password(value: str) -> None:
+    # WeKnora v0.8.3 registration contract: 8-32 characters, at least one
+    # ASCII letter and one digit (the more stringent deployment policy may
+    # additionally require uppercase and a special character).
+    if not (8 <= len(value) <= 32 and re.search(r"[A-Za-z]", value)
+            and re.search(r"[0-9]", value)):
+        raise ValueError("WeKnora initial owner credential violates the 8-32 character letter/digit policy")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--secrets-dir", type=Path, required=True)
@@ -63,6 +73,7 @@ def main():
     creds = mod.read_env(args.secrets_dir.resolve(strict=True) / "weknora-owner.env")
     email = mod.required(creds.get("WEKNORA_OWNER_EMAIL"), "WEKNORA_OWNER_EMAIL")
     password = mod.required(creds.get("WEKNORA_OWNER_PASSWORD"), "WEKNORA_OWNER_PASSWORD")
+    validate_owner_password(password)
     display = mod.required(creds.get("WEKNORA_OWNER_DISPLAY_NAME"), "WEKNORA_OWNER_DISPLAY_NAME")
     api = mod.Api(mod.safe_local_url(
         creds.get("WEKNORA_BASE_URL", "http://127.0.0.1:18081/api/v1"),

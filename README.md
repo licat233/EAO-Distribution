@@ -279,3 +279,22 @@ Only the customer-owned instance should be started, stopped, or upgraded.
 The reference ARMOR/Sunylive container names remain supported by default
 for fresh single-instance hosts. Any instance-specific paths and names
 must also be explicitly mapped into the native Upgrade Manager configuration.
+
+### Failure recovery on the same candidate
+
+The Ubuntu Core installer writes an owner-only
+\`<runtime-root>/.eao-core-bootstrap.json\` marker before cloning
+WeKnora. A rerun after a partial failure can continue **only** when
+the source commit, Release manifest digest, protected credential
+directory, pinned upstream WeKnora commit and EAO adapter contents
+still match. If any identity differs, it refuses to adopt or overwrite
+the runtime. For the OrbStack Ubuntu 26.04 amd64 qualification guest,
+put \`EAIO_WEBUI_BUILD_MODE=classic\` in its local protected
+\`open-webui.env\` before running the installer; this selects
+\`DOCKER_BUILDKIT=0\` only for that isolated WebUI build. Normal
+Docker Engine hosts continue using BuildKit by default.
+
+A first-owner WeKnora password must be 8–32 characters with ASCII
+letters and digits; when the configured policy is complex, add an
+uppercase character and a permitted special character. Credentials
+belong outside this Git repository and must not appear in logs.

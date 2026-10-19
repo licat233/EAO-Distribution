@@ -8,6 +8,7 @@ therefore it must never claim a finished Enterprise AI Office installation.
 from __future__ import annotations
 import argparse
 import ipaddress
+import hashlib
 import json
 import os
 import platform
@@ -22,9 +23,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "distribution/releases/2.0.0-ubuntu-26.04.yaml"
 INDEX = ROOT / "EAO-DISTRIBUTION.json"
 
-def run(command: list[str], *, cwd: Path | None = None) -> None:
+def run(command: list[str], *, cwd: Path | None = None,
+        env: dict[str, str] | None = None) -> None:
     print("RUN:", " ".join(command[:8]), flush=True)
-    subprocess.run(command, cwd=cwd, check=True)
+    subprocess.run(command, cwd=cwd, env=env, check=True)
 
 def require_env(path: Path, fields: set[str]) -> dict[str, str]:
     if not path.is_file() or path.is_symlink():
@@ -71,10 +73,34 @@ def candidate_check():
         if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != digest:
             raise ValueError("Distribution file integrity mismatch: " + filename)
 
-def pin_weknora(target: Path):
+def pin_weknora(target: Path, credentials_file: Path, *,
+                authorized_resume: bool = False) -> None:
     commit = "3e22822c1d2397be730c458c7539d0eb8c113a24"
     if target.exists():
-        raise ValueError("Refusing to replace existing WeKnora checkout: " + str(target))
+        if not authorized_resume or target.is_symlink():
+            raise ValueError("Refusing to replace existing WeKnora checkout")
+        # Resume only a precisely identified previous attempt from this
+        # distribution. Never adopt arbitrary source trees or data.
+        current = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=target,
+            capture_output=True, text=True, check=True
+        ).stdout.strip()
+        if current != commit:
+            raise ValueError("Incomplete/changed WeKnora source: manual recovery required")
+        linked_env = target / ".env"
+        if not linked_env.is_symlink() or linked_env.resolve() != credentials_file.resolve():
+            raise ValueError("WeKnora runtime credential binding differs from recorded attempt")
+        adapter = target / "eao-adapter"
+        for name in ("docker-compose.eaio.override.yml", "frontend-entrypoint.sh"):
+            saved = adapter / name
+            if (saved.is_symlink() or not saved.is_file()
+                    or saved.read_bytes() != (ROOT / "infrastructure/weknora" / name).read_bytes()):
+                raise ValueError("WeKnora EAO adapter changed; refuse to resume")
+        if ((target / "docker-compose.eaio.override.yml").read_bytes()
+                != (ROOT / "infrastructure/weknora/docker-compose.eaio.override.yml").read_bytes()):
+            raise ValueError("WeKnora Compose adapter changed; refuse to resume")
+        print("REUSED_EXACT_PREVIOUS_WEKNORA_QUALIFICATION", flush=True)
+        return
     target.parent.mkdir(parents=True, exist_ok=True)
     run(["git", "clone", "--quiet", "https://github.com/Tencent/WeKnora.git", str(target)])
     run(["git", "checkout", "--quiet", commit], cwd=target)
@@ -88,6 +114,7 @@ def pin_weknora(target: Path):
         shutil.copy2(ROOT / "infrastructure/weknora" / name, adapter / name)
     shutil.copy2(adapter / "docker-compose.eaio.override.yml",
                  target / "docker-compose.eaio.override.yml")
+    (target / ".env").symlink_to(credentials_file)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -109,9 +136,9 @@ def main():
     host_check()
     if not args.runtime_root.is_absolute():
         raise ValueError("Runtime root must be absolute")
+    if args.runtime_root.is_symlink():
+        raise ValueError("Runtime root cannot be a symlink")
     home = args.runtime_root.resolve(strict=False)
-    if home.exists() and any(home.iterdir()):
-        raise ValueError("Refusing to overwrite an existing runtime directory")
     secrets = args.secrets_dir.resolve(strict=True)
     webui = secrets / "open-webui.env"
     weknora = secrets / "weknora.env"
@@ -148,18 +175,51 @@ def main():
     for key in ("FRONTEND_PORT", "APP_PORT"):
         if not variables[key].startswith("127.0.0.1:"):
             raise ValueError("WeKnora ports must be loopback-only: " + key)
+    build_mode = webui_variables.get("EAIO_WEBUI_BUILD_MODE", "buildkit")
+    if build_mode not in ("buildkit", "classic"):
+        raise ValueError("EAIO_WEBUI_BUILD_MODE must be buildkit or classic")
+    # A transaction marker records *only* the exact distribution and local
+    # target paths, never credentials, access tokens or customer data.
+    marker = home / ".eao-core-bootstrap.json"
+    expected = {
+        "qualification_only": True,
+        "source_commit": json.loads(INDEX.read_text(encoding="utf-8"))["export_source_commit"],
+        "release_sha256": hashlib.sha256(RELEASE.read_bytes()).hexdigest(),
+        "credential_directory": str(secrets),
+        "version": 1,
+    }
+    resume = False
+    if home.exists() and any(home.iterdir()):
+        if marker.is_symlink() or not marker.is_file():
+            raise ValueError("Existing runtime has no owned bootstrap marker: refuse takeover")
+        if stat.S_IMODE(marker.stat().st_mode) & 0o077:
+            raise ValueError("Bootstrap marker is not owner-only")
+        if json.loads(marker.read_text(encoding="utf-8")) != expected:
+            raise ValueError("Existing bootstrap belongs to another distribution/secret scope")
+        resume = True
+    else:
+        home.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with marker.open("x", encoding="utf-8") as file:
+            json.dump(expected, file, sort_keys=True)
+            file.write("\n")
+        marker.chmod(0o600)
     target = home / "upstream/weknora"
-    pin_weknora(target)
-    (target / ".env").symlink_to(weknora)
+    pin_weknora(target, weknora, authorized_resume=resume)
     # Use upstream official images: no customer-specific WeKnora rebuild.
     run(["docker", "compose", "--env-file", str(weknora), "-f",
          "docker-compose.yml", "-f", "docker-compose.eaio.override.yml",
          "up", "-d", "--no-build", "app", "frontend"], cwd=target)
     # Upstream dependency services start with app/frontend as required.
     webui_dir = ROOT / "infrastructure/open-webui"
+    webui_build_env = dict(os.environ)
+    if build_mode == "classic":
+        # OrbStack's Ubuntu amd64 VM denies overlay mounts for BuildKit.
+        # Legacy Docker build is explicitly selected per deployment; do not
+        # change the system-wide Docker daemon or touch unrelated images.
+        webui_build_env["DOCKER_BUILDKIT"] = "0"
     run(["docker", "compose", "--env-file", str(webui),
          "-f", "docker-compose.ubuntu-core.yml", "up", "-d", "--build"],
-        cwd=webui_dir)
+        cwd=webui_dir, env=webui_build_env)
     print("CORE_SERVICES_STARTED; FULL_EAO_NOT_CONFIGURED")
     print("PENDING: Hermes host-native Profile, model+knowledge API reconciliation,"
           " RBAC, Skills, voice/file delivery selection, end-to-end acceptance.")
