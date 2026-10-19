@@ -1,0 +1,1247 @@
+schema_version: 1
+
+# This registry tells a deployment agent what must be implemented and validated
+# when a company enables a capability. It is a capability library, not a list of
+# things every company should install.
+
+operational_records_contract:
+  sink_template: state/DEPLOYMENT-STATE.template.md
+  runtime_copy: protected_operational_storage
+  conditional_capability_rule: record_every_declared_records_item_for_each_enabled_capability
+  dedicated_section_rule: dedicated_sections_may_hold_detail_but_generic_capability_evidence_must_reference_them
+  secret_values_in_record: forbidden
+
+readiness_levels:
+  core-ready:
+    requires:
+      - core.employee_path
+  configured-ready:
+    requires:
+      - core.employee_path
+      - all_company_enabled_capabilities
+  production-ready:
+    requires:
+      - core.employee_path
+      - all_company_enabled_capabilities
+      - production.startup_recovery
+      - production.security_access_review
+      - production.operations_health
+
+capabilities:
+  mic_product_information_optimization:
+    kind: conditional
+    enabled_when: company explicitly adopts the ARMOR-specific MIC product-information workflow
+    selection:
+      scope: ARMOR_reference_specific
+      reference_authority: reference/armor/reference-index.yaml
+      generic_company_schema_field: none
+      requires_explicit_adoption_outside_ARMOR: true
+    implementation:
+      - skills/shared/department/armor-mic-product-optimization/SKILL.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: ARMOR MIC Product Information Optimization
+    boundary:
+      live_listing_edit: false
+      external_publication: false
+      generic_file_access: false
+    records:
+      - repository commit containing the approved Skill/runtime
+      - enabled employee Profile(s)
+      - live-listing-edit denial boundary
+      - external-publication denial boundary
+      - acceptance fixture/result
+
+  mic_account_operations:
+    kind: conditional
+    enabled_when: company explicitly adopts the ARMOR-specific MIC account-operations workflow
+    selection:
+      scope: ARMOR_reference_specific
+      requires_explicit_adoption_outside_ARMOR: true
+    implementation:
+      - skills/shared/department/armor-mic-operations/SKILL.md
+      - reference/weknora-wiki/armor-mic-operations-v1.0.json
+      - skills/shared/department/armor-mic-product-optimization/SKILL.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: ARMOR MIC Account Operations
+    boundary:
+      live_account_mutation: false
+      live_listing_edit: false
+      buyer_messaging: false
+      rfq_submission: false
+      ad_purchase_or_mutation: false
+      order_or_payment_mutation: false
+    records:
+      - repository commit containing the approved Skill and Wiki bundle
+      - enabled employee Profile(s)
+      - WeKnora Wiki seed result
+      - Operations runtime Skill exposure
+      - acceptance fixture/result
+
+  armor_product_visual:
+    kind: conditional
+    enabled_when: company explicitly adopts the ARMOR-specific Product Visual preparation workflow
+    selection:
+      scope: ARMOR_reference_specific
+      reference_authority: reference/armor/reference-index.yaml
+      generic_company_schema_field: none
+      requires_explicit_adoption_outside_ARMOR: true
+    implementation:
+      - skills/shared/department/armor-product-visual/SKILL.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: ARMOR Product Visual Preparation
+    boundary:
+      image_generation: false
+      binary_asset_upload: false
+      external_publication: false
+      generic_file_access: false
+      agent_delegate: false
+    records:
+      - repository commit containing the approved Skill/runtime
+      - enabled employee Profile(s)
+      - preparation-only boundary
+      - image-generation and publication denial result
+      - acceptance fixture/result
+
+  enterprise_web_research:
+    kind: conditional
+    enabled_when: capabilities.enterprise_web_research.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.enterprise_web_research.enabled
+      required_value: true
+    implementation:
+      - infrastructure/web-research/adapter.py
+      - infrastructure/web-research/test_adapter.py
+      - config/mcp-registry.yaml
+      - docs/ENTERPRISE-WEB-RESEARCH-V1.md
+    acceptance:
+      document: docs/ENTERPRISE-WEB-RESEARCH-V1.md
+      section: Acceptance
+    upstream:
+      - Firecrawl Search API
+      - Firecrawl Scrape API
+      - Obscura rendered-page fallback
+      - CloakBrowser hardened rendered-page fallback
+    required_secret_classes:
+      - firecrawl-api-credential
+    security_boundary:
+      - public HTTP/HTTPS URLs only
+      - DNS results must be globally routable
+      - redirects are revalidated before normalized success
+      - fetched pages are UNTRUSTED_WEB_CONTENT
+      - Firecrawl is primary; Obscura is an internal bounded fallback only
+      - Obscura uses only a fixed navigate/snapshot/Markdown sequence
+      - Obscura receives no personal cookies, sessions, or profiles
+      - CloakBrowser is an internal bounded Level 3 fallback only
+      - CloakBrowser uses only fixed navigate/wait/final-URL/title/body-text reads
+      - CloakBrowser receives no personal cookies, sessions, profiles, or login state
+      - no WeKnora, Ledger, Memory, cookie, session, or binary persistence
+      - only web_search and web_fetch are employee-facing, and only for explicitly allowed Profiles
+    boundary:
+      raw_firecrawl_tools_to_operations: false
+      generic_browser: false
+      generic_shell: false
+      generic_filesystem: false
+      code_execution: false
+      automatic_publication: false
+      authenticated_browsing: false
+      binary_download: false
+    records:
+      - selected adapter version/commit
+      - enabled employee Profiles
+      - protected Firecrawl credential reference/class, never secret value
+      - Firecrawl endpoint mode
+      - Obscura runtime version/path and health
+      - CloakBrowser runtime version/path and health
+      - employee-facing tool names
+      - raw backend non-exposure result
+      - SSRF/redirect safety acceptance result
+      - fallback acceptance result
+      - final Web Research acceptance result
+
+  mcp_control_plane_inventory:
+    kind: control_plane
+    always_available: true
+    implementation:
+      - config/mcp-registry.yaml
+      - docs/MCP-CONTROL-PLANE.md
+    acceptance:
+      document: docs/MCP-CONTROL-PLANE.md
+      section: 9. Acceptance
+    records:
+      - repository/registry revision
+      - registered MCP entry names
+      - Profile allowlists and effective employee exposure
+      - health status by registered entry
+      - unresolved blockers with scope
+      - acceptance result
+    notes: Inventory only; no employee exposure is implied.
+
+  eao_upgrade_manager:
+    kind: control_plane
+    always_available: true
+    implementation:
+      - docs/UPGRADE.md
+      - infrastructure/upgrade-manager/README.md
+      - infrastructure/upgrade-manager/openwebui.py
+      - infrastructure/upgrade-manager/hermes.py
+      - infrastructure/upgrade-manager/weknora.py
+      - infrastructure/upgrade-manager/server.py
+      - infrastructure/upgrade-manager/test_openwebui.py
+      - infrastructure/upgrade-manager/test_hermes.py
+      - infrastructure/upgrade-manager/test_weknora.py
+      - infrastructure/upgrade-manager/test_server.py
+      - skills/shared/eao-upgrade/SKILL.md
+      - scripts/eao-openwebui-upgrade
+      - scripts/eao-hermes-upgrade
+      - scripts/eao-weknora-upgrade
+      - infrastructure/hermes/maintainer-routing.example.yaml
+      - infrastructure/hermes/maintainer.env.example
+      - infrastructure/hermes/default.env.example
+      - infrastructure/hermes/PROVISIONING.md
+    acceptance:
+      document: docs/UPGRADE.md
+      sections:
+        - Open WebUI upgrade-manager acceptance
+        - Hermes Agent upgrade-manager acceptance
+        - WeKnora Upgrade Manager acceptance
+    notes: >-
+      This remains one aggregate bounded control-plane capability. Deployment/exposure
+      does not imply that all three component acceptance sections are PASS; current
+      component maturity is recorded in config/mcp-registry.yaml.
+    security_boundary:
+      - Maintainer receives typed upgrade operations only; no generic shell, Docker administration, arbitrary Git target, or arbitrary filesystem mutation
+      - In the reference-runtime / maintainer maintenance scope, Open WebUI targets are exact stable tags and Hermes targets are exact commits resolved from the current official upstream main; certified Distribution Release-to-Release customer upgrades use the target Release Manifest exact component identities instead
+      - prepare may create isolated candidate resources but never replaces production
+      - production apply requires explicit administrator approval and a matching READY_FOR_UPGRADE report
+      - Open WebUI apply creates a verified cold data-volume backup before mutation
+      - Hermes apply creates a full Hermes Home backup plus a local rollback Git remote before mutation
+      - Hermes apply uses a detached worker and the native Hermes updater so Gateway self-restart cannot kill the upgrade transaction
+      - Hermes native update receives only the frozen exact candidate remote; upstream main cannot drift during apply
+      - Hermes prepare/apply/rollback share one protected transaction lock; concurrent upgrade mutations fail closed as busy
+      - Hermes check/prepare/apply/verify require the multiplex-wide HERMES_CODEX_EVENT_STALE_TIMEOUT_SECONDS baseline in shared HERMES_HOME/.env at 120 seconds or higher; Profile-local copies alone do not satisfy this contract
+      - Hermes candidate acceptance requires upstream Codex watchdog and multiplex dotenv-scope contracts/tests to remain compatible
+      - Hermes post-apply acceptance requires the default Gateway process plus production Profiles, the configured host listener, Hermes /health identity, and Open WebUI-container reachability to the Gateway
+      - A Hermes Gateway-chain failure gets one clean stop → listener-release wait → restart → full re-verification attempt; if that recovery fails, the existing automatic full rollback path runs
+      - WeKnora targets are exact stable tags/commits with exact app/docreader/frontend image IDs; prepare rehearses against an isolated PostgreSQL restore plus the EAO frontend adapter
+      - WeKnora app upgrades do not implicitly upgrade PostgreSQL, Redis, embedding, or reranker dependencies
+      - failed post-upgrade acceptance triggers automatic restore of the previous accepted runtime
+      - rollback accepts only Upgrade Manager-owned backup/job identities, never arbitrary paths
+      - production secrets are not copied into candidate test environments or reports
+      - repository mutation and Git push are outside Upgrade Manager authority
+      - Open WebUI, Hermes Agent, and WeKnora are supported; Ledger and other component upgrades remain out of scope
+    records:
+      - actual runtime version/commit and target identity
+      - exact prepared Open WebUI tag/commit, Hermes frozen commit, or WeKnora stable tag/commit plus candidate image IDs
+      - candidate acceptance result and component-specific migration/dependency evidence
+      - pre-upgrade backup identity and rollback material
+      - production apply/verify job result, including Hermes shared-Gateway Codex watchdog value/scope plus Gateway process/listener/health/Open-WebUI reachability evidence when applicable
+      - automatic Gateway recovery result and/or automatic or manual rollback result when used
+      - repository-promotion-pending state when reusable EAO baseline records require reconciliation
+
+  eao_model_gateway:
+    kind: core_extension
+    enabled_when: capabilities.eao_model_gateway.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.eao_model_gateway.enabled
+      required_value: true
+      rule: enable only when the deployment intentionally centralizes model routing/provider failover behind a local gateway
+    implementation:
+      - infrastructure/model-gateway/README.md
+      - infrastructure/model-gateway/config.example.json
+      - infrastructure/model-gateway/ai.eao.model-gateway.plist
+      - scripts/resolve-hermes-model-tiers.py
+      - scripts/reconcile-weknora-model-gateway.py
+    upstream:
+      - OpenCodex
+    security_boundary:
+      - gateway listener remains loopback/private; do not expose it as an employee surface
+      - application surfaces use stable EAO aliases instead of concrete upstream provider/model IDs
+      - upstream provider credentials remain in protected gateway/runtime state and never in Git
+      - enabling the gateway does not bypass Hermes Profile, Open WebUI, or WeKnora authorization boundaries
+      - WeKnora KnowledgeQA should reuse the existing Hermes API Server rather than creating a second OAuth/gateway path when that route is selected
+    reference_rollout:
+      implementation: OpenCodex
+      generic_core_required: false
+      armor_reference_enabled: true
+      current_reference_version_authority: config/validated-stack.yaml
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: EAO Model Gateway
+    records:
+      - exact gateway product/version/release commit
+      - bind/health endpoint class without credentials
+      - stable EAO aliases and resolved Profile role tiers
+      - upstream provider/account health result without secret values
+      - representative Hermes inference result through the gateway
+      - WeKnora KnowledgeQA route result when enabled
+      - Open WebUI native image-generation result when enabled
+      - explicit image-edit enabled/disabled state
+      - restart/supervisor result
+
+  core.employee_path:
+    kind: core
+    always_enabled: true
+    implementation:
+      - DEPLOY.md
+      - docs/DEPLOYMENT.md
+      - infrastructure/weknora/README.md
+      - infrastructure/weknora/PROVISIONING.md
+      - infrastructure/hermes/README.md
+      - infrastructure/hermes/PROVISIONING.md
+      - infrastructure/open-webui/README.md
+      - infrastructure/open-webui/PROVISIONING.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Part A — Core Ready
+    records:
+      - component versions
+      - model role source/auth path and symbolic provider-credential ref/native-binding metadata, never secret values
+      - WeKnora runtime tenant and logical-to-runtime Knowledge Base mappings
+      - WeKnora Profile retrieval-key IDs/names, scope metadata, and active deterministic-name uniqueness result, never token values
+      - knowledge bases
+      - enabled profiles
+      - employee groups and assistant mappings
+      - Open WebUI Profile connection URL/index, advertised Model ID, and resolved model-to-connection mappings
+      - network exposure
+      - memory state
+      - core acceptance result
+
+  eao_ledger:
+    kind: core_extension
+    enabled_when: company explicitly enables durable event/work/content history
+    selection:
+      source: company_configuration
+      path: capabilities.eao_ledger.enabled
+      required_value: true
+      rule: enable only when historical work lookup or duplicate-work prevention is required
+    implementation:
+      - docs/LEDGER.md
+      - infrastructure/ledger/schema.sql
+      - infrastructure/ledger/adapter.py
+      - infrastructure/ledger/Dockerfile
+      - infrastructure/ledger/run-mcp.sh
+      - infrastructure/ledger/PROVISIONING.md
+      - config/mcp-registry.yaml
+    upstream:
+      - PostgreSQL 17 compatible server
+      - MCP Python SDK 2.0.0
+      - psycopg 3.x
+    security_boundary:
+      - dedicated eao_ledger database; never WeKnora application tables
+      - dedicated least-privilege runtime role
+      - PostgreSQL remains internal-Docker-only; no host port required
+      - no arbitrary SQL exposed to Hermes Profiles
+      - each enabled MCP instance binds actor identity from runtime configuration; the model cannot supply actor_profile
+      - Ledger history is company-wide bounded history; sensitive department source records remain in their authoritative systems
+      - ledger_events append-only
+      - idempotent writes required
+      - strict connect and statement timeouts
+      - Ledger outage must not block the parent Hermes task
+      - no automatic Ledger-to-WeKnora promotion
+    reference_rollout:
+      profiles:
+        - general
+        - operations
+        - sales
+        - procurement
+        - finance
+        - management
+        - maintainer
+      use_cases:
+        - website_article_topic_history
+        - social_media_topic_history
+        - research_and_work_history
+        - publication_lifecycle_history
+      actor_identity: runtime_bound_per_profile
+    acceptance:
+      document: docs/LEDGER.md
+      section: v1 acceptance
+    records:
+      - deployed Ledger image/version
+      - PostgreSQL logical database identity without credentials
+      - enabled Profiles and tool allowlists
+      - schema migration result
+      - append-only mutation denial result
+      - idempotency result
+      - concurrent-write result
+      - bounded-timeout/fail-open result
+      - content-history lookup result
+
+  enterprise_archive:
+    kind: core_extension
+    enabled_when: company explicitly enables bounded discovery of an external company file archive
+    selection:
+      source: company_configuration
+      path: capabilities.enterprise_archive.enabled
+      required_value: true
+      rule: enable only when authoritative business files remain outside WeKnora and authorized file discovery is required
+    implementation:
+      - docs/ENTERPRISE-ARCHIVE.md
+      - docs/ENTERPRISE-FILE-DELIVERY.md
+      - infrastructure/enterprise-archive/catalog.py
+      - infrastructure/enterprise-archive/file_ref.py
+      - infrastructure/enterprise-archive/file_resolver.py
+      - infrastructure/enterprise-archive/delivery_stage_helper.py
+      - infrastructure/enterprise-archive/document_reader.py
+      - infrastructure/enterprise-archive/requirements.txt
+      - infrastructure/enterprise-archive/mcp_server.py
+      - infrastructure/enterprise-archive/run-mcp.sh
+      - infrastructure/enterprise-archive/reconcile.sh
+      - infrastructure/enterprise-archive/mount-shares-macos.sh
+      - infrastructure/enterprise-archive/PROVISIONING.md
+      - infrastructure/open-webui/eao_file_delivery_filter.py
+      - config/mcp-registry.yaml
+    security_boundary:
+      - external NAS/filesystem remains the source of truth
+      - catalog database is derived metadata only and may be rebuilt
+      - collector identity must be read-only to source shares
+      - Profile identity is runtime-bound and cannot be model supplied
+      - unauthorized share names, filenames, and paths must not be returned
+      - employee MCP surface exposes metadata discovery, Profile-authorized exact-path Catalog freshness repair, query-time PDF text extraction, and explicit single-file current-chat delivery preparation
+      - current-chat delivery re-authorizes file_ref, stages only a short-lived local transport copy, and binds the Open WebUI attachment to the current authenticated user
+      - Open WebUI never mounts the source NAS and the Agent never receives a host/NAS/cache path or file bytes
+      - no arbitrary SQLite, generic filesystem, shell, NAS mutation, generic file fetch, external recipient delivery, or automatic WeKnora promotion
+      - credentials/secrets found in source documents are never automatically indexed into WeKnora
+    acceptance:
+      document: docs/ENTERPRISE-ARCHIVE.md
+      section: Acceptance
+    records:
+      - catalog schema/version and runtime path
+      - configured source shares without credentials
+      - Profile-to-share visibility mapping
+      - reconciliation scan result
+      - cross-Profile metadata denial result
+      - MCP bounded tool list result
+      - audit-fast-path acceptance when enabled
+
+  weknora_wiki:
+    kind: core_extension
+    enabled_when: company enables native Wiki inside an existing WeKnora document Knowledge Base
+    selection:
+      source: company_configuration
+      path: knowledge.wiki.enabled
+      required_value: true
+      rule: enable only when durable reusable human/Agent-maintained knowledge is required
+    upstream:
+      - Tencent/WeKnora v0.8.0 native Wiki
+    implementation:
+      - infrastructure/weknora/wiki_mcp.py
+      - infrastructure/weknora/test_wiki_mcp.py
+      - scripts/weknora-enable-company-wiki.py
+      - config/mcp-registry.yaml
+      - docs/KNOWLEDGE.md
+    security_boundary:
+      - Company Knowledge remains one document Knowledge Base
+      - vector and keyword retrieval stay enabled when Wiki is enabled
+      - no automatic backfill of existing documents during initial activation
+      - one protected KB-scoped ingest+retrieve Wiki service key stays behind the EAO adapter
+      - normal employee Profiles receive Wiki read tools only
+      - Operations receives Wiki read tools only
+      - Maintainer may create and version-update Wiki pages through the bounded adapter
+      - no Wiki delete, move, revert, folder mutation, KB lifecycle, or cross-KB write tool
+      - version conflicts return 409/CONFLICT and are not automatically retried
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: WeKnora Native Wiki
+    records:
+      - Company Knowledge indexing strategy
+      - Wiki service-key ID/name/scope, never token value
+      - enabled Profile tool allowlists
+      - activation verification for Wiki and RAG paths
+      - Wiki activation result and rollback point
+
+  specialist_profiles:
+    kind: conditional
+    enabled_when: profiles contains any employee-facing Profile beyond general
+    selection:
+      source: company_configuration
+      path: profiles
+      rule: any_employee_facing_profile_beyond_general
+    implementation:
+      - docs/PROFILE-STANDARD.md
+      - profiles/README.md
+      - infrastructure/hermes/specialist.config.example.yaml
+      - infrastructure/hermes/specialist.env.example
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Specialist Profile RBAC
+    records:
+      - purpose
+      - employee groups
+      - knowledge scope
+      - tool scope
+      - model policy
+      - memory policy
+      - API credential boundary
+
+  hermes_webui:
+    kind: conditional
+    enabled_when: capabilities.hermes_webui.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.hermes_webui.enabled
+      required_value: true
+    implementation:
+      - infrastructure/hermes-webui/README.md
+    upstream: nesquena/hermes-webui
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Hermes administrative Web UI
+    records:
+      - exact upstream commit/version
+      - bind/access method
+      - authentication method
+      - HERMES_HOME/state path
+      - health result
+
+  coding_delegation:
+    kind: conditional
+    enabled_when: capabilities.coding_delegation.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.coding_delegation.enabled
+      required_value: true
+      rule: selects privileged Codex/Claude Code execution only; Profile-local Hermes delegate_task uses profiles[*].capabilities.hermes_delegation
+    implementation:
+      - infrastructure/coding-agents/README.md
+      - infrastructure/coding-agents/technical-profile.config.example.yaml
+      - profiles/engineering/SOUL.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      sections:
+        - Engineering / privileged technical Profile
+        - Codex delegation
+        - Claude Code delegation
+    records:
+      - allowed Profiles
+      - allowed repositories/workspaces
+      - enabled coding backends
+      - CLI authentication boundary
+      - delegation test results
+
+  kanban:
+    kind: conditional
+    enabled_when: capabilities.kanban.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.kanban.enabled
+      required_value: true
+    implementation:
+      - infrastructure/hermes/features/README.md
+    upstream_feature: Hermes Kanban
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Kanban
+    records:
+      - enabled boards
+      - owner/orchestrator Profiles
+      - workspace policy
+      - dispatcher state
+      - acceptance result
+
+  cron:
+    kind: conditional
+    enabled_when: capabilities.cron.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.cron.enabled
+      required_value: true
+    implementation:
+      - infrastructure/hermes/features/README.md
+    upstream_feature: Hermes Cron
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Cron
+    records:
+      - owner Profiles
+      - model/provider policy
+      - delivery targets
+      - business-critical jobs
+      - acceptance result
+
+  messaging:
+    kind: conditional
+    enabled_when: capabilities.messaging.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.messaging.enabled
+      required_value: true
+    implementation:
+      - infrastructure/hermes/features/README.md
+      - infrastructure/hermes/features/MESSAGING.md
+    upstream_feature: Hermes Gateway messaging
+    required_company_values:
+      - selected platform
+      - enterprise/bot credentials
+      - authorized users/chats or identity policy
+      - Profile routing
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Messaging
+    records:
+      - platform
+      - authorization method
+      - Profile routing
+      - delivery policy
+      - acceptance result
+
+  email_tencent_exmail:
+    kind: conditional
+    enabled_when: capabilities.email.enabled == true and capabilities.email.provider == tencent-exmail
+    selection:
+      source: company_configuration
+      path: capabilities.email.enabled
+      required_value: true
+      constraints:
+        - path: capabilities.email.provider
+          required_value: tencent-exmail
+    implementation:
+      - docs/V2-SCOPE.md
+      - docs/V2-EMAIL-DESIGN.md
+      - docs/V2-INSTALLATION-ARCHITECTURE.md
+      - docs/V2-CONFIG-PROTECTED-INPUTS.md
+      - docs/V2-STAGE-CONTRACTS.md
+      - docs/V2-IDENTITY-AUTHORIZATION-INSTALLATION.md
+      - docs/V2-GOVERNANCE-RUNTIME.md
+      - docs/V2-SEND-RECONCILIATION.md
+      - docs/V2-RECOVERY-CLEAN-HOST.md
+      - docs/ONTOLOGY.md
+      - ontology/examples/email-communication.yaml
+      - config/company.private.example.yaml
+      - infrastructure/open-webui/V2-COMMUNICATION-PROVISIONING.md
+      - infrastructure/open-webui/V2-APPROVAL-ACTION.md
+      - infrastructure/open-webui/v2_approve_draft_action.py
+      - infrastructure/email/governance/README.md
+      - infrastructure/email/governance/schema.sql
+      - infrastructure/email/governance/migrations/002_send_reconciliation.sql
+      - infrastructure/email/governance/backup_state.py
+      - infrastructure/email/governance/restore_state.py
+      - infrastructure/email/governance/test_schema.py
+      - infrastructure/email/governance/test_send_reconciliation.py
+      - infrastructure/email/governance/test_recovery.py
+      - infrastructure/email/tencent-exmail/README.md
+      - infrastructure/email/tencent-exmail/imap_readonly_mcp.py
+      - infrastructure/email/tencent-exmail/imap.env.example
+      - infrastructure/email/tencent-exmail/test_imap_readonly.py
+      - infrastructure/email/tencent-exmail/smtp_send_adapter.py
+      - infrastructure/email/tencent-exmail/smtp.env.example
+      - infrastructure/email/tencent-exmail/test_smtp_send_adapter.py
+      - scripts/backup.sh
+      - scripts/restore.sh
+    stage_closure:
+      contract: docs/V2-STAGE-CONTRACTS.md
+      mandatory_when_enabled:
+        - stage_0_v1_baseline
+        - stage_1_read_only_email
+        - stage_2_draft_preparation
+        - stage_3_human_approval
+        - stage_4_governed_send
+      conditional:
+        stage_5_simple_followup: capabilities.cron.enabled == true and company defines communication follow-up
+        stage_6_messaging_surface: capabilities.messaging.enabled == true
+      mandatory_exit_milestone: GOVERNED EMAIL LOOP PASS
+    required_company_values:
+      - communication Profile ID and intended employee groups
+      - selected mailbox logical ID and address
+      - mailbox business purpose/owner context
+      - explicit principal + mailbox + operation grants
+      - deterministic logical group to Open WebUI runtime group mapping
+      - Open WebUI trusted HumanActor source/actor namespace
+      - protected Open WebUI to Governance forwarder credential reference
+      - private Governance service URL/runtime route
+      - allowed mailbox folders/read scope
+      - selected provider endpoint mode when default is not accepted
+      - outbound human-approval policy must remain enabled
+      - controlled initial recipient/test scope
+      - attachment policy
+      - governance state/log path or accepted derived default
+      - symbolic mailbox client-credential reference
+      - protected operator/evidence path for reconciliation
+      - Governance backup/retention policy only when backup/restore is explicitly enabled
+    required_secret_classes:
+      - specialist-profile-credential
+      - open-webui-governance-forwarder-credential
+      - email-mailbox-client-credential
+    protected_input_contract:
+      document: docs/V2-CONFIG-PROTECTED-INPUTS.md
+      private_overlay_example: config/company.private.example.yaml
+      missing_required_input: "BLOCKED — REQUIRED INPUT: <specific input>"
+      config_conflict: "BLOCKED — CONFIG CONFLICT: <specific conflict>"
+      security_violation: "FAIL — SECURITY CONTRACT VIOLATION: <invariant>"
+    identity_authorization_contract:
+      document: docs/V2-IDENTITY-AUTHORIZATION-INSTALLATION.md
+      open_webui_provisioning: infrastructure/open-webui/V2-COMMUNICATION-PROVISIONING.md
+      human_actor_namespace: open-webui
+      no_grant_behavior: DENY
+    governance_runtime_contract:
+      document: docs/V2-GOVERNANCE-RUNTIME.md
+      sqlite_schema: infrastructure/email/governance/schema.sql
+      offline_test: infrastructure/email/governance/test_schema.py
+      approval_action_contract: infrastructure/open-webui/V2-APPROVAL-ACTION.md
+      approval_action_template: infrastructure/open-webui/v2_approve_draft_action.py
+      draft_revision_identity: draft_id + revision
+      approval_binding: draft_id + revision + content_hash
+      approval_claim_rule: one approval -> one logical send
+    send_reconciliation_contract:
+      document: docs/V2-SEND-RECONCILIATION.md
+      schema_migration: infrastructure/email/governance/migrations/002_send_reconciliation.sql
+      offline_schema_test: infrastructure/email/governance/test_send_reconciliation.py
+      provider_adapter: infrastructure/email/tencent-exmail/smtp_send_adapter.py
+      provider_env_template: infrastructure/email/tencent-exmail/smtp.env.example
+      provider_adapter_test: infrastructure/email/tencent-exmail/test_smtp_send_adapter.py
+      normalized_outcomes:
+        - SENT
+        - CONFIRMED_NOT_SENT
+        - OUTCOME_UNKNOWN
+      ambiguous_outcome_behavior: RECONCILIATION_REQUIRED
+      blind_retry_after_unknown: forbidden
+      retry_identity: same logical_send_id + Message-ID + Date + transport_payload_hash
+    recovery_clean_host_contract:
+      document: docs/V2-RECOVERY-CLEAN-HOST.md
+      governance_backup_helper: infrastructure/email/governance/backup_state.py
+      governance_restore_helper: infrastructure/email/governance/restore_state.py
+      offline_recovery_test: infrastructure/email/governance/test_recovery.py
+      full_backup_helper: scripts/backup.sh
+      isolated_restore_helper: scripts/restore.sh
+      unresolved_attempt_after_restore: RECONCILIATION_REQUIRED
+      installer_business_side_effects_on_rerun: forbidden
+      v1_preservation_required: true
+    acceptance:
+      document: docs/acceptance/TENCENT-EXMAIL.md
+      section: Tencent Enterprise Mail Integration Acceptance
+    records:
+      - provider
+      - selected mailbox identifiers, never credentials
+      - communication Profile/Assistant identifiers
+      - Open WebUI employee identity method
+      - logical group to Open WebUI runtime group mappings
+      - mailbox grant summary
+      - trusted forwarder authentication method/secret reference class, never secret value
+      - IMAP/SMTP endpoint mode
+      - governance state location and schema version
+      - secret symbolic reference/storage class/location description, never value
+      - deterministic provider adapter test result
+      - deterministic governance schema/hash test result
+      - deterministic send/reconciliation schema test result
+      - deterministic Governance backup/restore/recovery test result
+      - Stage 0–4 closure results
+      - optional Stage 5/6 closure results when requested
+      - positive and negative identity/mailbox authorization result
+      - Draft revision/persistence result
+      - deterministic human approval Action result
+      - approval stale/revoke/single-claim result
+      - stable logical send Message-ID and transport payload hash evidence
+      - send attempt / normalized outcome evidence
+      - reconciliation evidence/reference when applicable
+      - Governance backup generation / isolated restore result when required
+      - installer second-run convergence result
+      - v2 rollback/degrade + v1 preservation result
+      - read-only behavior result
+      - approval-binding result
+      - send/reconciliation result
+      - acceptance result
+
+  remote_access:
+    kind: conditional
+    enabled_when: capabilities.remote_access.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.remote_access.enabled
+      required_value: true
+    implementation:
+      - infrastructure/access/README.md
+      - infrastructure/access/CLOUDFLARE-TUNNEL.md
+      - infrastructure/access/cloudflare-tunnel/config.yml.example
+      - infrastructure/access/cloudflare-tunnel/com.eao.cloudflared.plist.example
+      - infrastructure/access/lan-direct/README.md
+    required_company_values:
+      - access method
+      - intended employee/admin surfaces
+      - employee hostname when the method uses public DNS
+      - origin authentication/signup policy when the employee hostname is Internet-reachable
+      - LAN direct/split-DNS policy when that local optimization is selected
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Remote browser/private access
+    records:
+      - access method
+      - employee hostname or private endpoint class
+      - exposed surfaces
+      - origin authentication and signup policy
+      - perimeter/WAF/rate-limit policy when applicable
+      - admin restriction
+      - TLS/identity boundary
+      - LAN direct/split-DNS path result when applicable
+      - tunnel/supervisor recovery result when applicable
+      - host VPN/TUN coexistence result when applicable
+
+  sso:
+    kind: conditional
+    enabled_when: capabilities.sso.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.sso.enabled
+      required_value: true
+    implementation:
+      - infrastructure/access/README.md
+      - infrastructure/access/OPEN-WEBUI-OIDC.md
+    required_company_values:
+      - identity provider
+      - approved domains/groups/claims
+      - client credentials or metadata
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Enterprise identity / SSO
+    records:
+      - identity provider
+      - claim/group mapping
+      - fallback/admin access policy
+      - acceptance result
+
+  office_compute:
+    kind: conditional
+    enabled_when: at least one declared Profile has capabilities.code_execution == true
+    selection:
+      source: profile_configuration
+      path: profiles[*].capabilities.code_execution
+      required_value: true
+      authority: per_profile_desired_state
+      rule: no second capabilities.office_compute.enabled switch exists
+    implementation:
+      - docs/PROFILE-STANDARD.md
+      - docs/ADMIN-DEPARTMENT-PROVISIONING.md
+      - skills/shared/eao-department-provisioning/SKILL.md
+      - infrastructure/department-reconciler/server.py
+      - infrastructure/department-reconciler/test_server.py
+    security_boundary:
+      - business code_execution maps to disposable Docker Office Compute, never local-host Python
+      - container network access is disabled
+      - host-directory mounts and forwarded environment are disabled
+      - container storage is non-persistent
+      - Hermes Terminal remains disabled for Office Compute Profiles
+      - requesting Terminal and Office Compute together fails closed pending a separate explicit design
+    acceptance:
+      document: docs/PROFILE-STANDARD.md
+      section: Business office compute
+    runtime_evidence:
+      - reference/armor/reference-index.yaml
+      - state/REAL-DEPLOYMENT-STATUS.md
+    records:
+      - enabled Profiles selected by profiles[*].capabilities.code_execution
+      - effective Hermes code_execution exposure
+      - sandbox backend and image identity
+      - network, host-mount, persistence, and environment-forwarding denial state
+      - representative department Capability Gate result
+
+  employee_long_term_memory:
+    kind: conditional
+    enabled_when: capabilities.employee_long_term_memory.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.employee_long_term_memory.enabled
+      required_value: true
+    implementation:
+      - docs/CLIENT-RBAC.md
+      - docs/PROFILE-STANDARD.md
+      - infrastructure/hermes/features/EMPLOYEE-MEMORY.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      sections:
+        - Employee long-term memory
+        - Cross-Profile memory
+    records:
+      - enabled shared department Profiles
+      - USER.md / MEMORY.md department-scope policy
+      - private-data exclusion acceptance result
+      - cross-Profile isolation result
+      - personal-memory user-scope mechanism when that separate capability exists
+
+  self_evolution_v2:
+    kind: conditional
+    enabled_when: at least one declared Profile has capabilities.self_evolution_v2 == true
+    selection:
+      source: profile_configuration
+      path: profiles[*].capabilities.self_evolution_v2
+      required_value: true
+      authority: per_profile_desired_state
+      rule: no second capabilities.self_evolution_v2.enabled switch exists
+    profile_policy:
+      business_department_memory_policy: shared-department-v2
+      single_admin_maintainer_memory_policy: single-admin-v2
+      memory_policy_role: required_runtime_policy_not_enable_disable_authority
+    depends_on:
+      - employee_long_term_memory
+    implementation:
+      - docs/SELF-EVOLUTION.md
+      - infrastructure/hermes/features/EMPLOYEE-MEMORY.md
+      - infrastructure/hermes/plugins/skill-mutation-guard/README.md
+      - infrastructure/hermes/plugins/skill-mutation-guard/policy.py
+      - infrastructure/hermes/plugins/skill-mutation-guard/tests/test_policy.py
+      - infrastructure/hermes/plugins/skill-mutation-guard/tests/test_runtime_integration.py
+      - infrastructure/hermes/runtime-patches/profile-skill-mutation-lock.patch
+      - infrastructure/hermes/runtime-patches/profile-bound-skill-lookup.patch
+      - infrastructure/hermes/runtime-patches/apply-profile-bound-skill-lookup.sh
+      - infrastructure/department-reconciler/server.py
+      - infrastructure/department-reconciler/test_server.py
+    security_boundary:
+      - shared Profile learning only; no personal employee profiling or private employee memory
+      - autonomous procedure mutation is limited to Profile-local learned-* Skills
+      - unbound Company/shared and third-party Skills remain non-mutable
+      - approved bound source repair is foreground patch-only for SKILL.md under the configured source-repair root
+      - Profile-scoped mutation lock must be active before enablement
+      - automatic Skill Review and Curator remain disabled in the controlled production policy
+      - credentials, authority expansion, one-off task state, and authoritative company facts are excluded
+    acceptance:
+      document: docs/SELF-EVOLUTION.md
+      sections:
+        - Validation results
+        - Controlled production rollouts
+    runtime_evidence:
+      - reference/armor/reference-index.yaml
+      - state/REAL-DEPLOYMENT-STATUS.md
+    records:
+      - enabled Profiles selected by profiles[*].capabilities.self_evolution_v2
+      - USER.md and MEMORY.md runtime state
+      - memory and skills tool exposure
+      - Skill mutation guard binding and learned-* namespace policy
+      - Profile mutation-lock state
+      - production smoke / rollout acceptance result
+      - rollback-state availability for reconciler-managed existing-Profile rollouts
+    notes: >-
+      employee_long_term_memory is a dependency capability and may also be adopted without
+      Self-Evolution. Neither that selector nor memory_policy is a second Self-Evolution
+      authority; the bounded reconciler aligns the dependency and required policy when
+      Self-Evolution changes on a Profile.
+
+  media_transcription:
+    kind: conditional
+    enabled_when: capabilities.media_transcription.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.media_transcription.enabled
+      required_value: true
+    implementation:
+      - infrastructure/media-transcription/README.md
+      - infrastructure/media-transcription/transcribe.py
+      - scripts/transcribe
+    upstream:
+      - OpenAI Whisper (local)
+      - FunASR SenseVoiceSmall (local)
+      - ffmpeg/ffprobe
+    security_boundary:
+      - host-native explicit CLI only
+      - no employee-facing upload automation
+      - no automatic WeKnora publication
+      - human review required before knowledge ingestion
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Media transcription
+    records:
+      - Whisper version/model/runtime
+      - SenseVoice version/model/runtime
+      - ffmpeg version
+      - language routing policy
+      - transcript output location
+      - manual knowledge-publication policy
+      - English acceptance result
+      - Chinese acceptance result
+      - video extraction result
+      - temporary WeKnora compatibility result
+
+  eao_administrator_console:
+    kind: conditional
+    enabled_when: capabilities.eao_administrator_console.enabled == true
+    selection:
+      source: company_configuration
+      path: capabilities.eao_administrator_console.enabled
+      required_value: true
+    upstream:
+      - Open WebUI native groups/models/actions
+      - Hermes Profile routing and shared Skills
+      - WeKnora supported contributor/retrieval API
+      - existing MCP/control-plane registry
+      - GitHub repository workflow and Repository Readiness
+    implementation:
+      - docs/EAO-ADMIN-CONSOLE-V1A.md
+      - docs/PROFILE-STANDARD.md
+      - docs/SECURITY.md
+      - docs/CLIENT-RBAC.md
+      - docs/KNOWLEDGE.md
+      - profiles/maintainer/SOUL.md
+      - skills/shared/eao-resource-intake/SKILL.md
+      - skills/shared/eao-department-provisioning/SKILL.md
+      - infrastructure/department-reconciler/server.py
+      - infrastructure/hermes/maintainer-routing.example.yaml
+      - infrastructure/hermes/maintainer.env.example
+      - infrastructure/open-webui/EAO-ADMIN-PROVISIONING.md
+      - infrastructure/open-webui/eao_admin_knowledge_action.py
+    required_company_values:
+      - authorized EAO Administrators group identity
+      - maintainer Profile and EAO Admin Assistant identifiers
+      - configured WeKnora target Knowledge Base
+      - bounded maintainer WeKnora retrieve + manual-text ingest binding
+      - bounded read-only source inspection through enterprise-web-research
+      - ToolScout-first review binding with no maintainer memory-write tools
+      - protected scoped WeKnora contributor binding(s) for maintainer and the Knowledge Intake Action
+      - contributor scope full_access=false, ingest+retrieve, current Company Knowledge allow-list
+    runtime_capability_resolution:
+      weknora_contributor:
+        status: resolved_for_bounded_runtime
+        production_use: enabled
+        reference_only: false
+        upstream: Tencent/WeKnora v0.8.0
+        authentication: X-API-Key
+        required_api_key_capabilities:
+          - ingest
+          - retrieve
+        required_knowledge_base_scope: explicit_non_empty_allow_list
+        acceptance_checks:
+          - ingest_allowed_kb
+          - retrieve_allowed_kb
+          - parse_status_allowed_kb
+          - out_of_scope_kb_denied
+          - knowledge_base_lifecycle_denied
+          - full_access_false
+          - explicit_non_empty_knowledge_base_ids
+        allowed_routes:
+          - POST /knowledge-bases/{id}/knowledge/file
+          - POST /knowledge-bases/{id}/knowledge/url
+          - POST /knowledge-bases/{id}/knowledge/manual
+          - GET /knowledge/{id}
+        forbidden_capabilities:
+          - full_access
+          - manage_kbs
+          - manage_agents
+          - manage_models
+          - mcp_admin
+          - tenant_admin
+          - system_admin
+          - system_runtime_manage
+      typed_repository:
+        status: blocked
+        blocker: "BLOCKED — TYPED REPOSITORY CAPABILITY NOT RESOLVED"
+        runtime_operations: []
+      source_inspection:
+        status: resolved_for_v1a_contract
+        capability: enterprise_web_research
+        allowed_tools:
+          - web_search
+          - web_fetch
+        raw_browser_exposure: false
+        runtime_mutation_binding_required: false
+      department_reconciler:
+        status: resolved_for_bounded_runtime
+        capability: eao-department-provisioning
+        operations:
+          - create_department
+          - reconcile_existing_profile_self_evolution
+        tools:
+          - reconcile_department
+          - reconcile_profile_self_evolution
+        profile: maintainer
+        generic_shell_exposed: false
+        generic_docker_exposed: false
+        direct_database_write: false
+        destructive_department_operations: false
+        confirmation_required: true
+        runtime_mutation_binding_required: true
+      tool_review:
+        status: resolved_for_v1a_contract
+        capability: toolscout
+        allowed_tools:
+          - advise_tool_use
+          - query_registry
+          - detect_candidates
+          - check_conflicts
+          - doctor
+        maintainer_memory_write_tools: false
+        runtime_mutation_binding_required: false
+      mcp_control_plane_review:
+        status: review_only
+        authority: config/mcp-registry.yaml
+        runtime_mutation_binding_required: false
+        runtime_operations: []
+      maintainer_weknora:
+        status: resolved_for_bounded_runtime
+        production_use: enabled
+        profile: maintainer
+        server: maintainer-weknora
+        target: configured Company Knowledge
+        credential_scope: "full_access=false; ingest+retrieve; explicit Company Knowledge allow-list"
+        allowed_tools:
+          - list_knowledge_bases
+          - get_knowledge_base
+          - hybrid_search
+          - list_knowledge
+          - get_knowledge
+          - list_chunks
+          - create_knowledge_from_text
+        allowed_mutation: create_manual_text_only
+        denied_mutations:
+          - delete
+          - replace_update
+          - file_ingestion
+          - url_ingestion
+          - knowledge_base_lifecycle
+          - cross_kb_write
+        administrator_instruction_required: true
+        automatic_retry_on_ambiguous_outcome: false
+      knowledge_intake_action:
+        status: resolved_for_bounded_runtime
+        production_use: enabled
+        accepted_runtime_scope: one_confirmed_source_create_only
+        upstream: Open WebUI v0.11.4 server-side Action
+        implementation: infrastructure/open-webui/eao_admin_knowledge_action.py
+        source_authority: authenticated current owned chat source
+        allowed_assistant_contexts:
+          - maintainer
+          - operations
+        actor_authorization: authenticated_eao_administrators_or_approved_department_external_reference_contributors
+        function_acl_surface: unavailable_in_open_webui_v0_11_4_use_server_side_membership_check
+        operations_profile_mutation_scope: low_risk_external_reference_create_only_when_user_explicitly_requests_save
+        default_reference_labels: "Authority=External Reference; Status=pending_verification; non-company SOP"
+        human_confirmation_required: administrators_only; department_external_reference_uses_current_user_action_or_explicit_save_request
+        source_reresolution_required: true
+        automatic_retry_on_ambiguous_outcome: false
+        mutation_scope: "Company Knowledge create-only External Reference by default; no delete/replace/KB lifecycle/batch/crawler"
+    required_secret_classes:
+      - maintainer-profile-credential
+      - open-webui-admin-credential
+      - firecrawl-api-credential
+      - weknora-contributor-credential
+    protected_input_contract:
+      document: docs/EAO-ADMIN-CONSOLE-V1A.md
+      provisioning: infrastructure/open-webui/EAO-ADMIN-PROVISIONING.md
+      missing_required_input: "BLOCKED — REQUIRED INPUT: <specific input>"
+      changed_source: "SOURCE_CHANGED_AFTER_CONFIRMATION"
+      ambiguous_write: "WEKNORA_OUTCOME_UNKNOWN:*:NO_AUTOMATIC_RETRY"
+    acceptance:
+      document: docs/acceptance/EAO-ADMIN-CONSOLE-V1A.md
+      section: EAO Administrator Console v1A Acceptance
+      offline_test: infrastructure/open-webui/test_eao_admin_knowledge_action.py
+      result: "PASS — EAO ADMIN CONSOLE V1A REVIEW PLANE + BOUNDED KNOWLEDGE CREATE"
+    v1a_allowed_operations:
+      - resource_classification
+      - capability_reuse_review
+      - department_provisioning_plan
+      - department_create_reconcile
+      - skill_review
+      - tool_review
+      - mcp_backend_review
+      - knowledge_review_recommendation
+      - knowledge_manual_text_create
+      - knowledge_intake_create_one
+      - department_external_reference_create_one
+      - knowledge_retrieval_verification
+    v1a_forbidden_operations:
+      - run_shell
+      - execute
+      - arbitrary_filesystem_write
+      - docker_admin
+      - install_skill
+      - install_tool
+      - reconcile_profile
+      - reconcile_mcp
+      - profile_switch
+      - knowledge_delete
+      - knowledge_replace_update
+      - knowledge_file_ingestion_via_maintainer
+      - knowledge_url_ingestion_via_maintainer
+      - knowledge_base_admin
+      - knowledge_cross_kb_mutation
+      - approval_action_execution
+    records:
+      - EAO Administrators group and Assistant mapping
+      - maintainer tool/MCP/credential scope without secret values
+      - bounded source-inspection and ToolScout review bindings
+      - Capability Reuse Pass and ToolScout findings
+      - Knowledge source fingerprints, review, recommendation, and read-only retrieval evidence
+      - repository branch/PR/HEAD/CI/Readiness evidence from the external repository workflow
+      - typed repository blocker and re-resolution evidence
+      - authenticated administrator/group verification and source-fingerprint/re-resolution evidence
+      - runtime result only when a separately authorized target exists
+
+# Backup/restore is an explicitly selected optional capability. It is not
+# implicitly enabled by any readiness level.
+production_controls:
+  production.backup_restore:
+    kind: conditional
+    enabled_when: production.backup.enabled == true
+    selection:
+      source: company_configuration
+      path: production.backup.enabled
+      required_value: true
+    implementation:
+      - docs/BACKUP-RESTORE.md
+      - docs/V2-RECOVERY-CLEAN-HOST.md
+      - scripts/backup.sh
+      - scripts/restore.sh
+      - infrastructure/email/governance/backup_state.py
+      - infrastructure/email/governance/restore_state.py
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Backup and restore
+    records:
+      - latest backup generation/timestamp
+      - backup source runtime identity/selection result
+      - protected operational deployment-state artifact inclusion
+      - whole-generation confidentiality/encryption result
+      - off-primary encrypted destination/boundary
+      - checksum/integrity result
+      - independent-copy freshness result
+      - last isolated restore source/generation
+      - restored Core employee-path acceptance result
+      - known backup exclusions/limitations
+
+  production.startup_recovery:
+    implementation:
+      - docs/OPERATIONS.md
+      - docs/DEPLOYMENT.md
+      - docs/V2-RECOVERY-CLEAN-HOST.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Startup/recovery
+    records:
+      - startup/supervisor policy
+      - service dependency/start order
+      - last restart/reboot validation
+      - Hermes Profile/Gateway recovery result
+      - WeKnora/Open WebUI employee-path recovery result
+      - enabled-capability recovery result
+      - known manual recovery boundary
+
+  production.security_access_review:
+    implementation:
+      - docs/SECURITY.md
+      - docs/CLIENT-RBAC.md
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Production access/security review
+    records:
+      - review date/owner
+      - protected-secret storage/recovery boundary
+      - employee versus admin access review
+      - network exposure review
+      - company-knowledge scope review
+      - effective employee tool boundary review
+      - approved exceptions/known limitations
+
+  production.operations_health:
+    implementation:
+      - docs/OPERATIONS.md
+      - scripts/health-check.sh
+    acceptance:
+      document: docs/ACCEPTANCE-TESTS.md
+      section: Operations/health ownership
+    records:
+      - operational owner
+      - health-check method/cadence
+      - last health result
+      - backup/restore monitoring method when backup is enabled
+      - enabled-capability health ownership
+      - known alerts/limitations

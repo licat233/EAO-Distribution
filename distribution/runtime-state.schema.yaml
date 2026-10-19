@@ -1,0 +1,77 @@
+schema_version: 1
+contract_kind: eao_runtime_state
+role: current_materialized_deployment_state
+
+storage_policy:
+  generated_per_deployment: true
+  deployment_local: true
+  protected_operational_storage: required
+  public_git: forbidden
+  real_customer_runtime_state_in_public_repository: forbidden
+  secret_values: forbidden
+
+required_top_level:
+  - schema_version
+  - deployment
+  - components
+  - materialized
+  - configuration
+  - acceptance
+  - last_reconcile
+
+allowed_top_level:
+  - schema_version
+  - deployment
+  - components
+  - materialized
+  - configuration
+  - acceptance
+  - last_reconcile
+
+deployment:
+  required:
+    - deployment_id
+    - environment
+    - host
+    - active_release
+    - company_pack_identity
+
+materialized:
+  required:
+    - profiles
+    - employee_groups
+    - knowledge_bases
+    - mcp_bindings
+    - services
+
+configuration:
+  required:
+    - release_manifest_hash
+    - company_pack_hash
+    - rendered_config_hashes
+
+acceptance:
+  required:
+    - current_status
+    - last_verified_at
+    - evidence_refs
+
+allowed_observed_facts:
+  - installed_version
+  - installed_commit
+  - service_identity
+  - container_identity
+  - runtime_uuid
+  - actual_endpoint
+  - actual_path
+  - health_status
+  - configuration_hash
+  - acceptance_result
+  - timestamp
+  - credential_ref
+  - credential_class
+  - binding_status
+
+forbidden:
+  secret_values: true
+  chronological_history_as_authority: true

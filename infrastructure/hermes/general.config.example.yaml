@@ -1,0 +1,100 @@
+# Enterprise AI Office baseline Hermes general employee Profile
+# Reference/maintainer schema input: config/validated-stack.yaml -> Hermes Agent rolling-validated candidate; certified Distribution installs use Release Manifest identity.
+# Secrets belong in the Profile protected .env, not in this file.
+# Create General with --no-skills; approved company Skills are loaded explicitly below.
+# General preserves Hermes default Tool Search deferrals and additionally defers skill_manage because this Profile is Memory OFF / non-Self-Evolution.
+
+# Materialized from models.hermes.role_tiers.MAIN by
+# scripts/resolve-hermes-model-tiers.py.
+model:
+  default: <RESOLVED_MAIN_MODEL>
+  provider: <RESOLVED_MAIN_PROVIDER>
+image_gen:
+  provider: openai-codex
+  model: gpt-image-2-medium
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+platform_toolsets:
+  api_server:
+  - skills
+  - mcp-weknora
+  - mcp-general-weknora-wiki
+  cli:
+  - skills
+  - image_gen
+mcp_servers:
+  weknora:
+    command: uv
+    args:
+    - --directory
+    - <ABSOLUTE_WEKNORA_MCP_SERVER_DIRECTORY>
+    - run
+    - run_server.py
+    env:
+      WEKNORA_API_KEY: ${WEKNORA_API_KEY}
+      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL}
+    tools:
+      include:
+      - list_knowledge_bases
+      - get_knowledge_base
+      - hybrid_search
+      - list_knowledge
+      - get_knowledge
+      - list_chunks
+      resources: false
+      prompts: false
+  general-weknora-wiki:
+    command: <HERMES_PYTHON>
+    args:
+    - <EAO_REPO>/infrastructure/weknora/wiki_mcp.py
+    env:
+      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL}
+      EAIO_WEKNORA_WIKI_KB_ID: ${EAIO_WEKNORA_WIKI_KB_ID}
+      EAIO_WEKNORA_WIKI_API_KEY_FILE: ${EAIO_WEKNORA_WIKI_API_KEY_FILE}
+      EAIO_WEKNORA_WIKI_MUTATIONS: none
+    tools:
+      include:
+      - wiki_search
+      - wiki_read_page
+      - wiki_index_view
+      - knowledge_search
+      resources: false
+      prompts: false
+agent:
+  execution_guidance: false
+platform_hints:
+  api_server:
+    replace: You are responding through Enterprise AI Office in Open WebUI. Markdown
+      is supported; format for clarity and keep simple answers concise.
+skills:
+  auto_load:
+  - armor-mic-intent-router
+  external_dirs:
+  - <EAO_REPO>/skills/shared/general/company-knowledge-answers
+  - <EAO_REPO>/skills/shared/general/armor-mic-intent-router
+  - <EAO_REPO>/skills/shared/eao-support
+  - <EAO_REPO>/skills/shared/department/armor-mic-product-optimization
+  - <EAO_REPO>/skills/shared/department/mic-made-in-china-fill
+  project_discovery: false
+tools:
+  tool_search:
+    defer:
+    - computer_use
+    - session_search
+    - image_generate
+    - todo_list
+    - process_manage
+    - cronjob_manage
+    - drive_preview
+    - gui_tour
+    - desktop_preview
+    - annotate_preview
+    - show_tip
+    - desktop_project
+    - close_terminal
+    - apply_layout
+    - read_terminal
+    - read_window_below
+    - focus_pane
+    - skill_manage

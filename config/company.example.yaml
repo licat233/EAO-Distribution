@@ -1,0 +1,412 @@
+# Enterprise AI Office — generic company configuration example
+#
+# This is the reusable PUBLIC desired-state schema/example. Real company-private
+# values should normally live in a protected overlay such as `private/company.yaml`
+# using `config/company.private.example.yaml` as the shape reference.
+# Never commit production secrets here or in the private YAML overlay.
+
+schema_version: 2
+
+company:
+  id: example-company
+  name: Example Company
+  display_name: Example Company
+  primary_language: en
+  additional_languages:
+    - zh-CN
+  timezone: Asia/Shanghai
+
+deployment:
+  environment: production # demo | staging | production
+  target_readiness: configured-ready # core-ready | configured-ready | production-ready; backup remains separately opt-in
+  host:
+    type: <SELECT_SUPPORTED_HOST_CLASS>
+    hostname: <SELECT_HOSTNAME_OR_LOGICAL_ID>
+  runtime_root: <SELECT_RUNTIME_ROOT>
+
+# Core network desired state is non-secret deployment configuration. Real
+# addresses normally belong in the protected company overlay. These fields
+# describe only the existing Core paths; they do not authorize a VPN, reverse
+# proxy, public ingress, or new network product.
+core_network:
+  weknora:
+    api_base_url_for_hermes: null
+    employee_exposed_directly: false
+  hermes:
+    shared_listener:
+      bind_host: null
+      port: null
+    open_webui_backend_base_url: null
+    employee_exposed_directly: false
+  open_webui:
+    employee_url: null
+    access_layer: private-network # examples: lan-only, private-network, explicitly-approved-ingress
+
+# Private deployments fill these non-secret bootstrap identities and symbolic
+# secret references in the protected company overlay. Values remain outside YAML.
+core_provisioning:
+  weknora:
+    owner_identity:
+      email: null
+      display_name: null
+      password_ref: null
+    intended_workspace_name: null
+    runtime_secret_refs:
+      db_password: null
+      redis_password: null
+      jwt_secret: null
+      system_aes_key: null
+  hermes:
+    default_api_key_ref: null
+    profile_api_key_refs:
+      general: null
+  open_webui:
+    admin_identity:
+      email: null
+      display_name: AI Administrator
+      password_ref: null
+
+knowledge:
+  platform: weknora
+  deployment: standard
+  wiki:
+    enabled: false
+  knowledge_bases:
+    - id: company-general
+      name: Company Knowledge
+      description: Shared company information approved for employee use.
+      allowed_groups:
+        - all-employees
+  data_classification:
+    levels:
+      - public
+      - internal
+      - confidential
+      - restricted
+  initial_ingestion_policy:
+    allow:
+      - public
+      - internal
+    require_review:
+      - confidential
+      - restricted
+
+agent_runtime:
+  platform: hermes-agent
+  deployment: host-native
+  privileged_default_profile_employee_exposed: false
+  multi_profile_gateway:
+    enabled: true
+    explicit_allowlist: true
+
+# `general` is the baseline employee-facing Profile. The Hermes default/admin
+# Profile belongs to the control plane and is not listed as an employee Profile.
+# Additional Profiles are enabled only when an actual capability/risk boundary
+# requires them; v2 email uses a separate communication Profile when enabled.
+mcp_control_plane:
+  registry: config/mcp-registry.yaml
+  employee_exposure_default: disabled
+  profile_allowlists:
+    general:
+      - weknora
+
+profiles:
+  - id: general
+    display_name: General Assistant
+    template: profiles/general/SOUL.md
+    employee_groups:
+      - all-employees
+    knowledge_bases:
+      - company-general
+    capabilities:
+      terminal: false
+      code_execution: false
+      hermes_delegation: false # native Hermes delegate_task, not Codex/Claude Code
+      web_search: false
+      self_evolution_v2: false
+    memory_policy: disabled-until-isolation-validated
+
+employee_access:
+  web:
+    platform: open-webui
+    groups:
+      - id: all-employees
+        display_name: All Employees
+      - id: ai-admins
+        display_name: AI Administrators
+    default_permissions:
+      chat: true
+      history: true
+      file_upload: true
+      user_system_prompt_editing: false
+      advanced_chat_parameters: false
+    assistant_resources_private_by_default: true
+
+# Optional capabilities are selected here. Disabled capabilities are not
+# instantiated. Enabled capabilities must close implementation + acceptance
+# before CONFIGURED READY.
+capabilities:
+  eao_ledger:
+    enabled: false
+    allowed_profiles: []
+
+  enterprise_archive:
+    enabled: false
+    allowed_profiles: []
+    catalog_path: null
+    config_path: null
+    source_credential_ref: null
+
+  enterprise_web_research:
+    enabled: false
+    allowed_profiles: []
+    upstream: firecrawl
+    credential_ref: null
+
+  eao_model_gateway:
+    enabled: false
+    implementation: opencodex
+    bind_url: null
+    health_url: null
+
+  hermes_webui:
+    enabled: false
+    # exact_commit: <PIN_WHEN_ENABLED>
+    access: loopback-only
+
+  # Privileged Codex / Claude Code execution. This is separate from
+  # profiles[*].capabilities.hermes_delegation.
+  coding_delegation:
+    enabled: false
+    allowed_profiles: []
+    backends:
+      codex: false
+      claude_code: false
+    workspaces: []
+
+  kanban:
+    enabled: false
+    orchestrator_profiles: []
+    boards: []
+
+  cron:
+    enabled: false
+    owner_profiles: []
+    jobs: []
+
+  messaging:
+    enabled: false
+    platform: null # feishu | wecom | weixin | another Hermes-supported platform
+    authorization: allowlist-or-enterprise-identity
+    allow_all_users: false
+    routes: []
+
+  eao_administrator_console:
+    # The public generic example keeps this optional capability disabled.
+    # An adopting company enables it only with a private authorized group,
+    # typed control-plane bindings, and a separately authorized target.
+    enabled: false
+    administrator_group_id: eao-administrators
+    administrator_group_display_name: EAO Administrators
+    assistant_id: maintainer
+    assistant_display_name: EAO Admin
+    knowledge_intake_action_id: eao_admin_knowledge_action
+    review_bindings:
+      source_inspection:
+        capability: enterprise-web-research
+        allowed_tools:
+          - web_search
+          - web_fetch
+      tool_review:
+        capability: toolscout
+        allowed_tools:
+          - advise_tool_use
+          - query_registry
+          - detect_candidates
+          - check_conflicts
+          - doctor
+    repository:
+      owner: <EAO_REPOSITORY_OWNER>
+      name: <EAO_REPOSITORY_NAME>
+      default_branch: main
+      typed_runtime_status: blocked-until-approved-binding
+    weknora_contributor:
+      status: required_when_enabled
+      api_key_ref: null
+      full_access: false
+      capabilities:
+        - ingest
+        - retrieve
+      knowledge_base_ids:
+        - <CURRENT_COMPANY_KNOWLEDGE_RUNTIME_ID>
+      allowed_routes:
+        - POST /knowledge-bases/{id}/knowledge/file
+        - POST /knowledge-bases/{id}/knowledge/url
+        - POST /knowledge-bases/{id}/knowledge/manual
+        - GET /knowledge/{id}
+      production_use: enabled_when_capability_enabled
+      reference_only: false
+    target_runtime: <EXPLICITLY_AUTHORIZED_TARGET>
+  # Email is a governed operational integration, not part of the core baseline.
+  # Real mailbox/user/group values belong in the company-private overlay.
+  email:
+    enabled: false
+    provider: null # currently documented provider playbook: tencent-exmail
+    communication_profile: null
+    mailboxes: []
+    mailbox_grants: []
+    controlled_test_recipients: []
+    send_requires_human_approval: true
+    attachments_enabled: false
+
+  remote_access:
+    enabled: false
+    method: null # tailscale | cloudflare-tunnel | cloudflare-access | vpn | approved-equivalent
+    employee_hostname: null
+    employee_surfaces:
+      - open-webui
+    admin_surfaces: []
+    lan_direct:
+      # Optional same-hostname LAN optimization. This is not a second remote
+      # access product: off-LAN still uses the single selected method above.
+      enabled: false
+      strategy: split-dns-same-hostname
+    cloudflare_tunnel:
+      # Used only when method == cloudflare-tunnel.
+      # Keep Open WebUI as the human authentication boundary unless the company
+      # explicitly selects Cloudflare Access as a second identity layer.
+      access_layer: none # none | cloudflare-access
+      block_public_signup: true
+      rate_limit_signin: true
+      # Optional physical-interface/LAN source bind for hosts where a packet-TUN
+      # client captures and breaks cloudflared egress. Null means no forced bind.
+      edge_bind_address: null
+
+  sso:
+    enabled: false
+    provider: null
+    allowed_domains: []
+    group_claim_mapping: {}
+
+  employee_long_term_memory:
+    enabled: false
+    profiles: []
+
+  media_transcription:
+    enabled: false
+    execution: host-native
+    output_format: markdown
+    timestamps: true
+
+    routing:
+      english: whisper
+      chinese: sensevoice
+      cantonese: sensevoice
+      other: whisper
+      auto_detect: true
+      fallback_on_failure: true
+
+    knowledge_publication:
+      automatic: false
+      require_human_review: true
+
+# v2 EAO-owned email governance persistence and trusted identity-forwarder
+# settings. Null paths are derived from deployment.runtime_root when email is enabled.
+email_governance:
+  state_path: null
+  technical_log_path: null
+  retention_policy: company-defined
+  trusted_identity:
+    source: open-webui
+    actor_id_namespace: open-webui
+    transport: server-authenticated-forwarder
+    forwarder_credential_ref: null
+    user_id_header: X-EAO-Human-Actor-Id
+    group_ids_header: X-EAO-Human-Group-Ids
+
+production:
+  # Optional. The primary host disk is runtime data storage, not a backup.
+  # Enable only when the company explicitly adopts a backup policy.
+  backup:
+    enabled: false
+    schedule: daily
+    daily_retention: 14
+    weekly_retention: 4
+    require_off_primary_disk_copy: false
+    off_primary_destination: null
+    restore_test_frequency: monthly
+  startup_recovery:
+    policy: documented-supported-recovery # automatic | documented-supported-recovery
+  health:
+    weekly_review: true
+    operational_owner: <ASSIGN_OWNER>
+  access_security_review:
+    required: true
+
+# Model IDs intentionally remain placeholders because providers/models evolve.
+# Exact selected values and provider credentials belong in protected deployment
+# configuration/runtime state, using the selected upstream's native fields.
+models:
+  hermes:
+    # Vendor-neutral EAO capability tiers. Policy refers only to these enum names;
+    # concrete provider/model IDs are deployment mappings and may change independently.
+    model_tiers:
+      HIGH_CAPABILITY:
+        provider: <SELECT_PROVIDER>
+        model: <SELECT_HIGH_CAPABILITY_MODEL>
+      BALANCED:
+        provider: <SELECT_PROVIDER>
+        model: <SELECT_BALANCED_MODEL>
+      FAST_EFFICIENT:
+        provider: <SELECT_PROVIDER>
+        model: <SELECT_FAST_EFFICIENT_MODEL>
+    role_tiers:
+      MAIN: HIGH_CAPABILITY
+      ORCHESTRATOR: BALANCED
+      WORKER: BALANCED
+      LIGHT_WORKER: FAST_EFFICIENT
+    # Symbolic refs only. For API-key providers, bind each selected ref to an
+    # exact credential input accepted by the transaction-scoped Hermes candidate provider registry.
+    # Keyless/OAuth providers may legitimately use an empty list.
+    credential_refs: []
+  weknora:
+    # WeKnora v0.8.0 requires model source explicitly when creating models.
+    # local examples use Ollama-backed models; remote examples use a provider
+    # endpoint and may require a protected credential.
+    embedding_source: <SELECT_SOURCE> # local | remote
+    embedding_provider: <SELECT_PROVIDER_OR_NULL_FOR_LOCAL>
+    embedding_model: <SELECT_MODEL>
+    embedding_dimension: <VERIFY_DIMENSION>
+    embedding_credential_ref: null
+    rerank:
+      enabled: false
+      source: null # local | remote when enabled
+      provider: null
+      model: null
+      credential_ref: null
+
+# Secret classes are references only. The deployment agent must resolve them to
+# exact native secret variables/credential stores required by selected upstream
+# providers/components. Real values never belong in desired-state YAML.
+secrets:
+  policy: external-protected-storage
+  required_classes:
+    - hermes-profile-api-keys
+    - model-provider-credentials
+    - weknora-runtime-secrets
+    - weknora-owner-provisioning-credentials
+    - open-webui-admin-credentials
+  conditional_classes:
+    - specialist-profile-credentials
+    - open-webui-governance-forwarder-credential
+    - hermes-webui-password
+    - coding-agent-authentication
+    - messaging-platform-credentials
+    - email-mailbox-client-credentials
+    - enterprise-archive-source-credentials
+    - remote-access-tunnel-credentials
+    - sso-client-credentials
+
+# A private overlay may add symbolic secret refs with class/consumer/native-binding
+# metadata. See config/company.private.example.yaml. Never put secret values here.
+secret_refs: {}

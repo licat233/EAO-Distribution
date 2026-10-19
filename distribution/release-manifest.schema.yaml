@@ -1,0 +1,78 @@
+schema_version: 1
+contract_kind: eao_release_manifest
+role: certified_release_software_and_platform_facts
+
+required_top_level:
+  - schema_version
+  - release
+  - host_contract
+  - components
+  - compatibility
+  - acceptance
+
+allowed_top_level:
+  - schema_version
+  - release
+  - host_contract
+  - components
+  - compatibility
+  - acceptance
+
+release:
+  required:
+    - eao_version
+    - source_commit
+    - certification_status
+    - certified_at
+  rules:
+    product_version_authority: VERSION
+    parallel_distribution_version: forbidden
+    certification_status_values:
+      - certified
+      - draft
+      - uncertified-example
+
+host_contract:
+  required:
+    - supported_os
+    - supported_architectures
+    - required_runtime_capabilities
+  rules:
+    support_is_certification_fact: true
+    reference_host_does_not_imply_support: true
+
+components:
+  required:
+    - hermes
+    - weknora
+    - open_webui
+    - ledger
+    - toolscout
+  component_identity_fields:
+    - version
+    - source
+  exact_commit_required_when_source_is_git: true
+  acquisition_required: true
+
+hermes_certification:
+  certified_identity_must_be_exact: true
+  moving_refs_for_customer_install:
+    - latest
+    - main
+    - rolling-upstream
+  moving_refs_allowed: false
+  rolling_validation_role: maintainer_qualification_only
+
+compatibility:
+  required:
+    - status
+
+acceptance:
+  required:
+    - required_suites
+
+forbidden_fact_classes:
+  - company_facts
+  - secret_values
+  - live_runtime_state
+  - reference_host_snapshot

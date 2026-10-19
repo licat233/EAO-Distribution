@@ -1,0 +1,93 @@
+schema_version: 1
+adapter_version: 1
+contract_kind: eao_bounded_adapter
+role: deterministic_bounded_operation_semantics
+
+principles:
+  orchestration_owner: ai_deployment_agent
+  universal_install_framework: forbidden
+  arbitrary_shell_surface: forbidden
+  idempotency_expected_where_practical: true
+  failure_mode: fail_closed_on_ambiguous_or_unsafe_state
+  operation_vocabulary_does_not_require_every_adapter_to_implement_every_operation: true
+
+operation_classes:
+  core:
+    - inspect
+    - verify
+  mutation:
+    - apply
+  conditional:
+    - backup
+    - migrate
+    - rollback
+
+operations:
+  inspect:
+    availability: required
+    mutation: forbidden
+    semantics:
+      - read_only
+      - discover_actual_state
+      - report_drift_and_blockers
+
+  apply:
+    availability: required_for_mutating_adapter
+    mutation: bounded
+    semantics:
+      - converge_toward_desired_state
+      - idempotent_where_practical
+      - mutate_only_declared_scope
+
+  verify:
+    availability: required
+    mutation: forbidden
+    semantics:
+      - prove_required_target_state
+      - process_alive_alone_is_insufficient
+      - emit_machine_readable_result
+
+  backup:
+    availability: conditional
+    when: risky_mutation_requires_recovery_material
+    mutation: recovery_material_only
+    semantics:
+      - create_recovery_material_before_risky_mutation
+      - record_non_secret_recovery_identity
+
+  migrate:
+    availability: conditional
+    when: real_data_schema_or_layout_migration_exists
+    mutation: bounded
+    semantics:
+      - only_for_real_data_schema_or_layout_migration
+      - ordinary_apply_must_not_be_renamed_migrate
+      - fake_or_no_op_migrate_is_forbidden
+
+  rollback:
+    availability: conditional
+    when: reliable_bounded_rollback_exists
+    mutation: bounded
+    semantics:
+      - expose_only_when_reliable
+      - restore_only_adapter_owned_or_verified_recovery_material
+
+failure_semantics:
+  result_classes:
+    - NO_CHANGE
+    - CHANGED
+    - VERIFIED
+    - BLOCKED
+    - FAILED
+    - RECOVERY_REQUIRED
+  blocked_requires:
+    - missing_authority_or_input
+  failed_requires:
+    - failed_boundary
+  secret_values_in_output: forbidden
+
+reuse:
+  existing_upgrade_manager:
+    preferred: true
+    relationship: ai_orchestrator_to_bounded_interface_to_existing_upgrade_manager
+    rewrite_upgrade_engine: forbidden

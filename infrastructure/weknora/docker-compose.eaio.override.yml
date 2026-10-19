@@ -1,0 +1,19 @@
+name: weknora
+
+# Enterprise AI Office WeKnora runtime hardening override.
+# Apply together with the pinned upstream WeKnora docker-compose.yml.
+#
+# Copy this file and frontend-entrypoint.sh into the canonical WeKnora runtime
+# checkout described by DEPLOY.md. The relative bind mount intentionally keeps
+# production independent of the EAO Git checkout path.
+#
+# The frontend wrapper patches only the pinned upstream nginx template and then
+# delegates back to WeKnora's official /docker-entrypoint.sh. It fails closed if
+# the validated v0.8.0 / v0.8.2 / v0.8.3 template shape changes.
+services:
+  frontend:
+    volumes:
+      - ./eao-adapter/frontend-entrypoint.sh:/eao/frontend-entrypoint.sh:ro
+    entrypoint:
+      - /bin/sh
+      - /eao/frontend-entrypoint.sh

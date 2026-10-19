@@ -1,0 +1,82 @@
+schema_version: 1
+
+release:
+  eao_version: "2.0.0"
+  source_commit: "29f1f09ff89cbd00760906b3a5e5416512050ee0"
+  certification_status: draft
+  certified_at: null
+
+host_contract:
+  supported_os:
+    - ubuntu-24.04-lts
+  supported_architectures:
+    - amd64
+  service_supervisor: systemd
+  container_runtime:
+    class: docker-engine
+    source: official-docker-packages
+    daemon: systemd-managed
+    compose: docker-compose-v2-plugin
+    rootless: false
+  required_runtime_capabilities:
+    - systemd
+    - docker-engine
+    - docker-compose-v2
+    - docker-bridge-networking
+    - docker-named-volumes
+    - docker-bind-mounts
+    - docker-local-image-build
+    - docker-host-gateway-mapping
+    - git
+    - python3
+    - curl
+    - bash
+    - rust-toolchain-1.75-or-newer
+    - cargo
+
+components:
+  hermes:
+    version: "0.21.2"
+    tag: "v2026.9.11"
+    commit: "939e45c91d751fadd94dcd1b873ac3cb44846213"
+    source: "https://github.com/NousResearch/hermes-agent.git"
+    acquisition: official-installer-at-exact-commit
+  weknora:
+    version: "v0.8.0"
+    tag: "v0.8.0"
+    commit: "1edcd54b43606d9079bb36650efe3f68707a79ea"
+    artifact: "wechatopenai/weknora-app:v0.8.0"
+    source: "https://github.com/Tencent/WeKnora.git"
+    acquisition: git-clone-checkout-exact-commit
+  open_webui:
+    version: "v0.11.4"
+    tag: "v0.11.4"
+    commit: "8bd8b4fac5e059578ac0c74b3c18d11139f88b7d"
+    artifact: "ghcr.io/open-webui/open-webui:v0.11.4"
+    source: "https://github.com/open-webui/open-webui.git"
+    acquisition: official-base-image-via-eao-derived-compose
+  ledger:
+    version: "1.1.0"
+    artifact: "eao-ledger-mcp:1.1.0"
+    source: eao-release
+    acquisition: release-bundled-source-build
+  toolscout:
+    version: "1.0.0"
+    tag: "v1.0.0"
+    commit: "37c2d4f45f0d449afa3eac302f2f8522a3937048"
+    source: "https://github.com/licat233/toolscout.git"
+    acquisition: exact-source-build-locked
+    build_command: "cargo build --release --locked"
+    rust_minimum: "1.75"
+    binary_hash_timing: qualification-evidence-after-linux-build
+
+compatibility:
+  status: qualification-required
+  notes:
+    - "Ubuntu 24.04 LTS amd64 support is a qualification target, not a certified result."
+    - "Docker Engine and Docker Compose v2 patch versions are observed during qualification rather than frozen here."
+
+acceptance:
+  required_suites:
+    - repository-readiness
+    - clean-host-distribution-acceptance

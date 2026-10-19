@@ -1,0 +1,56 @@
+name: eaio-openwebui
+
+# Ubuntu 26.04 Linux x86-64 Core qualification adapter.
+# Use this file ALONE (not merged with docker-compose.yml), which is the
+# ARMOR macOS/reference adapter and has macOS-specific Archive mounts.
+# Candidate only: not certified until real clean-host qualification passes.
+services:
+  open-webui:
+    build:
+      context: .
+      dockerfile: Dockerfile.v0.12.3
+    image: eaio/open-webui:v0.12.3-branding
+    container_name: eaio-open-webui
+    ports:
+      # Loopback by default. For explicitly approved LAN-only access set the
+      # exact private-interface IP and firewall-allow only employee networks.
+      - "${EAIO_WEBUI_BIND_IP:-127.0.0.1}:3000:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      WEBUI_URL: ${EAIO_EMPLOYEE_URL:?set EAIO_EMPLOYEE_URL to the approved employee-facing URL}
+      WEBUI_NAME: Enterprise AI Office
+      DEFAULT_LOCALE: "zh-CN"
+      WEBUI_SECRET_KEY: ${OPEN_WEBUI_SECRET_KEY:?set a persistent random secret in protected storage}
+      WEBUI_ADMIN_EMAIL: ${OPEN_WEBUI_ADMIN_EMAIL:?set protected admin email}
+      WEBUI_ADMIN_PASSWORD: ${OPEN_WEBUI_ADMIN_PASSWORD:?set protected initial admin password}
+      WEBUI_ADMIN_NAME: ${OPEN_WEBUI_ADMIN_NAME:-AI Administrator}
+      ENABLE_SIGNUP: "false"
+      ENABLE_LOGIN_FORM: "true"
+      ENABLE_OPENAI_API: "true"
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_NOTES: "true"
+      USER_PERMISSIONS_FEATURES_NOTES: "true"
+      USER_PERMISSIONS_CHAT_SYSTEM_PROMPT: "false"
+      USER_PERMISSIONS_CHAT_PARAMS: "false"
+      USER_PERMISSIONS_CHAT_FILE_UPLOAD: "true"
+      BYPASS_MODEL_ACCESS_CONTROL: "false"
+      ENABLE_OPENAI_API_PASSTHROUGH: "false"
+      USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS: "false"
+      USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS: "false"
+      USER_PERMISSIONS_WORKSPACE_PROMPTS_ACCESS: "false"
+      USER_PERMISSIONS_WORKSPACE_SKILLS_ACCESS: "false"
+      USER_PERMISSIONS_WORKSPACE_TOOLS_ACCESS: "false"
+      # A 16GB clean host must not silently depend on ARMOR's Ollama ASR.
+      # Voice remains disabled until a separately approved service is qualified.
+      AUDIO_STT_ENGINE: ""
+      AUDIO_TTS_ENGINE: ""
+      USER_PERMISSIONS_CHAT_STT: "false"
+      USER_PERMISSIONS_CHAT_TTS: "false"
+      USER_PERMISSIONS_CHAT_CALL: "false"
+    volumes:
+      - open-webui-data:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  open-webui-data:

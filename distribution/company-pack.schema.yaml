@@ -1,0 +1,57 @@
+schema_version: 1
+contract_kind: eao_company_pack
+role: company_non_secret_desired_state
+
+required_top_level:
+  - schema_version
+  - company
+  - profiles
+  - employee_groups
+  - knowledge
+  - models
+  - capabilities
+  - skills
+  - branding
+  - deployment_overrides
+
+allowed_top_level:
+  - schema_version
+  - company
+  - profiles
+  - employee_groups
+  - knowledge
+  - models
+  - capabilities
+  - skills
+  - branding
+  - deployment_overrides
+
+company:
+  required:
+    - id
+    - name
+    - display_name
+    - timezone
+    - primary_language
+
+allowed_fact_classes:
+  - logical_ids
+  - credential_refs
+  - company_capability_selection
+  - logical_knowledge_names
+  - profile_templates
+  - branding_selection
+  - small_deployment_overrides
+
+forbidden_fact_classes:
+  - component_release_ownership
+  - installed_versions
+  - runtime_generated_ids
+  - runtime_health
+  - secret_values
+  - reference_host_defaults
+
+deployment_overrides:
+  purpose: exceptional_company_specific_non_secret_overrides
+  keep_small: true
+  host_pack_replacement: forbidden
