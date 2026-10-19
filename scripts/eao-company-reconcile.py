@@ -340,7 +340,7 @@ def main():
         raise ValueError("Company Pack must be protected outside the distribution checkout")
     secrets = args.secrets_dir.resolve(strict=True)
     env = {}
-    for name in ("open-webui.env", "weknora-owner.env", "provision.env"):
+    for name in ("open-webui.env", "weknora-owner.env", "provision.env", "hermes.env"):
         if (secrets / name).exists():
             env.update(read_env(secrets / name))
     if args.component in ("weknora", "both"):

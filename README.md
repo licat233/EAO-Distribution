@@ -65,3 +65,67 @@ Groups, Hermes connection records and Assistant ACL through supported APIs.
 It does not create real employees, grant cross-Profile privileges, ingest
 company files or declare end-to-end acceptance. Model/API schemas must be
 confirmed against the pinned runtime before customer certification.
+
+## Hermes native and WeKnora owner bootstrap
+
+The first Linux Core is still a non-production `draft`; it must not be
+installed into an existing company host by these qualification scripts.
+
+On an **empty, explicitly authorized qualification host** only:
+
+1. Set `/etc/eao/credentials/weknora-owner.env` (mode 0600):
+   `WEKNORA_OWNER_EMAIL`, `WEKNORA_OWNER_PASSWORD`,
+   `WEKNORA_OWNER_DISPLAY_NAME`, `WEKNORA_BASE_URL`.
+2. Bootstrap or adopt the WeKnora owner through its supported API:
+   `./bootstrap-weknora-owner.sh --qualification --apply --secrets-dir /etc/eao/credentials`.
+   Supply `--allow-registration` **only** when fresh account registration is
+   explicitly permitted on this isolated host. An existing valid owner never
+   needs that flag.
+3. Configure a distinct, mode-0600 `hermes.env` with
+   `HERMES_CONTROL_API_KEY`, `HERMES_GENERAL_API_KEY`,
+   `HERMES_MODEL_ID`, `HERMES_MODEL_PROVIDER`,
+   `API_SERVER_HOST` (an approved private bridge-reachable address),
+   `API_SERVER_PORT`, `WEKNORA_BASE_URL`, and a WeKnora-scoped read-only
+   `WEKNORA_READ_API_KEY` issued through the authorized WeKnora key API.
+4. Inspect the intended work: `./setup-hermes.sh --qualification --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials`.
+5. On the same fresh qualification host, explicitly execute
+   `./setup-hermes.sh --qualification --apply --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials --runtime-root /opt/eao-distribution`.
+   This calls **the official Hermes installer** at the exact pinned commit,
+   provisions the protected default control-plane and named `general`
+   Profile, and retains existing Hermes systemd ownership. A separate
+   `--start-gateway` is needed to install/start the upstream systemd service.
+6. Use `reconcile.sh` to bind company-defined WeKnora KBs and employee
+   Open WebUI Assistants to that named Profile. Real model credentials,
+   authorized key provisioning, active bridge reachability, login and
+   end-to-end isolation/knowledge acceptance remain qualification requirements.
+
+**Do not place Company Pack or .env files inside this Git repository.**
+Do not use the default/privileged Hermes control-plane key as an employee
+Profile key. These scripts refuse to overwrite an existing Hermes Home.
+
+The current release is **not certified**; starting containers or registering
+the first account does not certify a complete customer deployment.
+
+### Retrieve-only key handoff (Sunylive-proven scoped WeKnora API)
+
+After the WeKnora embedding model and the company Knowledge Base exist, use:
+
+```bash
+./bootstrap-weknora-read-key.sh --qualification --apply \
+  --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials
+```
+
+The script identifies the General Profile's company-selected KB, scopes one
+tenant API key to `capabilities: [retrieve]` and `full_access: false`,
+and stores the one-time token only as a protected mode-0600
+`/etc/eao/credentials/weknora-general-key` file. Repeated runs adopt a
+matching key but refuse incompatible permissions, missing local token material,
+or a duplicate identity. The Hermes setup reads that local key instead of
+copying it into Git. Never use the WeKnora owner's administrator token as
+the Hermes retrieval credential.
+
+The order for a fresh, explicitly authorized qualification instance is:
+Core containers → Owner → WeKnora model/KB → scoped retrieval key →
+Hermes native Profile/Gateway → Open WebUI employee group/model binding →
+functional acceptance. Current draft does not certify that sequence as
+production-ready.
