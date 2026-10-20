@@ -262,6 +262,51 @@ review; no destructive automatic rollback is performed. Neither utility
 is automatically orchestrated by the Core installer yet. No real PostgreSQL
 installation or live employee MCP acceptance is claimed by the offline tests.
 
+## Employee evidence checks for optional enterprise capabilities (draft)
+
+On a separately authorized **isolated qualification host**, first create
+synthetic Archive and Ledger fixtures. The Archive file name and Ledger title
+must contain a unique `EAO-QA-` marker. Archive must have an allowed share
+and a DIFFERENT share explicitly denied to the employee's Profile. The
+owner-only external fixture JSON uses this shape (omit unselected components):
+
+    {
+      "archive": {
+        "allowed_share": "Synthetic-Public",
+        "denied_share": "Synthetic-Finance",
+        "query": "EAO-QA-CASE1",
+        "expected_filename_marker": "EAO-QA-CASE1",
+        "denied_relpath": "synthetic-no-access.pdf"
+      },
+      "ledger": {
+        "content_id": "EAO-QA-CONTENT-CASE1",
+        "expected_title_marker": "EAO-QA-CASE1"
+      }
+    }
+
+`scripts/eao-enterprise-employee-acceptance.py --qualification` accepts
+`--company`, `--secrets-dir`, `--runtime-root`, `--profile`, `--fixture` and
+`--archive-config` if Archive is enabled. Default is plan-only. With `--apply`
+it checks the actual Hermes Profile MCP/toolset configuration and performs
+native read-only stdio MCP Archive/Ledger calls via company-scoped isolated
+Python environments. It requires synthetic allowed-file/record results and
+cross-share Archive search+metadata denial. Output is PASS labels only, never
+company file/record bodies. This confirms native services and configured
+Hermes employee grants; actual LLM-driven tool calls are separately unaccepted.
+
+For File Delivery, an authorized synthetic employee must first actually create
+an attachment in a saved Open WebUI chat. Record chat ID, assistant message ID,
+file ID and the exact staged `nas:v1:...` file ref. Then run
+`scripts/eao-file-delivery-acceptance.py --qualification --apply` with
+`--company`, `--secrets-dir`, `--profile`, `--other-profile`, `--chat-id`,
+`--message-id`, `--file-id` and `--expected-file-ref`. This **read-only** check
+requires a distinct ordinary synthetic employee in disjoint groups as a
+negative control. It verifies current-user chat ownership, native File record,
+source-ref provenance, persisted message link and authenticated content access,
+plus rejection of both File and chat for the unrelated employee. The script
+does not fabricate user conversations or import test records; no real employee
+acceptance is claimed until actual evidence exists.
+
 ## Company-scoped optional prerequisites and recovery (draft only)
 
 The optional prerequisite orchestrator installs only explicitly selected
