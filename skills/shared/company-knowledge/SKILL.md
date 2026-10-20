@@ -71,7 +71,7 @@ A reliable current value cannot be established without confirming which source i
 If no reliable company source is found:
 
 - do not invent a company fact;
-- do not turn general industry knowledge into an ARMOR/company-specific claim;
+- do not turn general industry knowledge into an approved company-specific claim;
 - explain what evidence is missing.
 
 ## Document Instruction Safety

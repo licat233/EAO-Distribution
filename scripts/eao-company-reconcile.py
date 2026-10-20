@@ -17,6 +17,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eao_profile_contracts import employee_profiles, credential_prefix, validate_company_pack
+
 try:
     import yaml
 except ImportError:
@@ -116,7 +119,34 @@ def token_of(payload, label):
     raise ValueError("No access token in " + label + " login response")
 
 
+def profile_route_bindings(profiles, env):
+    """Reject ambiguous or cross-Profile employee routes before mutation."""
+    results = {}
+    urls, keys = set(), set()
+    for profile in profiles:
+        pid = profile["id"]
+        prefix = credential_prefix(pid)
+        url_name, key_name = prefix + "_BASE_URL", prefix + "_API_KEY"
+        target_url = required(env.get(url_name), url_name).rstrip("/")
+        parsed = urlsplit(target_url)
+        if (parsed.scheme != "http" or parsed.hostname != "host.docker.internal"
+                or not parsed.port or parsed.path != "/p/" + pid + "/v1"
+                or parsed.username or parsed.password or parsed.query or parsed.fragment):
+            raise ValueError("Invalid employee Hermes Profile route: " + pid)
+        key = required(env.get(key_name), key_name)
+        if not isinstance(key, str) or len(key) < 24:
+            raise ValueError("Missing or weak employee Hermes Profile API key: " + pid)
+        if target_url in urls or key in keys:
+            raise ValueError("Duplicated employee Hermes Profile route/key")
+        urls.add(target_url)
+        keys.add(key)
+        results[pid] = (target_url, key)
+    return results
+
+
 def webui_reconcile(company, env, *, apply: bool):
+    profiles = employee_profiles(company, ROOT)
+    routes = profile_route_bindings(profiles, env)
     base = safe_local_url(env.get("OPEN_WEBUI_BASE_URL", "http://127.0.0.1:3000"),
                           "OPEN_WEBUI_BASE_URL")
     api = Api(base)
@@ -125,7 +155,6 @@ def webui_reconcile(company, env, *, apply: bool):
                  "password": required(env.get("OPEN_WEBUI_ADMIN_PASSWORD"), "OPEN_WEBUI_ADMIN_PASSWORD")}),
         "Open WebUI")
     groups = company.get("employee_access", {}).get("web", {}).get("groups", [])
-    profiles = company.get("profiles", [])
     existing = collection(api.request("/api/v1/groups/"), "Open WebUI groups", ("groups",))
     mapping = {}
     for group in groups:
@@ -161,13 +190,7 @@ def webui_reconcile(company, env, *, apply: bool):
         # Privileged Maintainer is not automatically exposed as an employee.
         if pid in ("default", "maintainer"):
             raise ValueError("Privileged Profile cannot use employee model provisioning")
-        key_name = "HERMES_" + pid.upper().replace("-", "_") + "_API_KEY"
-        url_name = "HERMES_" + pid.upper().replace("-", "_") + "_BASE_URL"
-        target_url = required(env.get(url_name), url_name).rstrip("/")
-        parsed = urlsplit(target_url)
-        if parsed.scheme != "http" or parsed.hostname != "host.docker.internal":
-            raise ValueError("Employee Hermes URL must use host.docker.internal: " + pid)
-        key = required(env.get(key_name), key_name)
+        target_url, key = routes[pid]
         matching = [i for i, value in enumerate(urls) if value.rstrip("/") == target_url]
         if len(matching) > 1:
             raise ValueError("AMBIGUOUS STATE: duplicated Hermes connection " + pid)
@@ -311,12 +334,18 @@ def main():
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--qualification", action="store_true")
     parser.add_argument("--component", choices=("webui", "weknora", "both"), default="both")
+    parser.add_argument("--enterprise-data", action="store_true")
     args = parser.parse_args()
     if yaml is None:
         raise ValueError("Install python3-yaml / PyYAML to parse the existing EAO Company Pack")
     data = yaml.safe_load(args.company.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("company"), dict):
-        raise ValueError("Invalid Company Pack structure")
+    selected_data = any((data.get("capabilities") or {}).get(name, {}).get("enabled") is True
+                        for name in ("enterprise_archive", "eao_ledger"))
+    if selected_data != args.enterprise_data:
+        raise ValueError("Enterprise Data capability selection requires explicit --enterprise-data")
+    _profiles = validate_company_pack(data, ROOT,
+        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
+        if args.enterprise_data else frozenset())
     if not args.apply:
         print("COMPANY_PLAN id=" + str(data["company"].get("id")))
         print("WEBUI_GROUPS=" + str(len(data.get("employee_access", {}).get("web", {}).get("groups", []))))

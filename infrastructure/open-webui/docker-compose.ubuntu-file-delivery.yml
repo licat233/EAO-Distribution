@@ -1,0 +1,8 @@
+# Optional overlay for a qualified, authorized Ubuntu EAO File Delivery lane.
+# Compose with docker-compose.ubuntu-core.yml; NEVER replace the base.
+# Contains NO raw NAS share mounts or Docker socket.
+services:
+  open-webui:
+    volumes:
+      - ${EAIO_DISTRIBUTION_ROOT:?set absolute candidate path}/infrastructure/enterprise-archive:/eao/enterprise-archive:ro
+      - ${EAIO_ARCHIVE_RUNTIME:?set dedicated archive metadata runtime}:/eao/archive:ro

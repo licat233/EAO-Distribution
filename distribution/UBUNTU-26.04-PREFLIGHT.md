@@ -36,7 +36,7 @@ This document does not authorize mutation of ARMOR production or any new host.
 
 ## Independent Company Pack and protected secrets
 
-- Start from `distribution/examples/company-pack.example.yaml` (not the ARMOR
+- Start from `config/company.example.yaml (Company Pack schema_version 2)` (not the ARMOR
   private overlay and not `distribution/qualification/company-pack.yaml`).
   Materialize a **company-owned**, reviewed real Company Pack **outside public
   Git**, with the actual company ID, display name, timezone, employee groups,

@@ -49,6 +49,8 @@ def bundle(root: Path, dest: Path, allowlist: Path) -> dict:
         if (raw.startswith("/") or "\\" in raw or any(x in ("", ".", "..") for x in parts)
             or any(x in raw for x in "*?[]")):
             raise ValueError("Unsafe allowlist path: " + raw)
+        if raw.startswith("profiles/"):
+            raise ValueError("Reference Profile templates cannot ship to customer artifacts")
         if raw not in tracked:
             raise ValueError("Missing committed file: " + raw)
         if raw in paths:
@@ -56,6 +58,7 @@ def bundle(root: Path, dest: Path, allowlist: Path) -> dict:
         paths.append(raw)
     mandatory = {"install.sh", "upgrade.sh", "scripts/eao-customer-core.py",
                  "distribution/README.candidate.md",
+                 "distribution/templates/profiles/general/SOUL.md",
                  "distribution/releases/2.0.0-ubuntu-26.04.yaml"}
     if not mandatory.issubset(paths):
         raise ValueError("Candidate lacks mandatory installer/manifest files")
@@ -85,7 +88,26 @@ def bundle(root: Path, dest: Path, allowlist: Path) -> dict:
                 raise ValueError("Binary data in text asset: " + relative) from exc
             if any(pattern.search(plain) for pattern in SECRETS):
                 raise ValueError("Potential credential in: " + relative)
+            # Customer packages cannot inherit reference-host paths, local
+            # runtime snapshots or ARMOR-specific automation instructions.
+            forbidden_reference = (
+                "/users/" + "armor", "macstudio" + ".local",
+                "armor" + "-mic", "reference/" + "armor/",
+                "sanitized_" + "armor_reference_snapshot",
+            )
+            if any(token in plain.lower() for token in forbidden_reference):
+                raise ValueError("Reference-only content in customer artifact: " + relative)
         output = "README.md" if relative == "distribution/README.candidate.md" else relative
+        if relative.startswith("distribution/templates/profiles/"):
+            parts = Path(relative).parts
+            if len(parts) != 5 or parts[4] != "SOUL.md":
+                raise ValueError("Unsupported customer Profile template path")
+            output = "profiles/" + parts[3] + "/SOUL.md"
+        if relative.startswith("distribution/templates/skills/department/"):
+            parts = Path(relative).parts
+            if len(parts) != 6 or parts[5] != "SKILL.md":
+                raise ValueError("Unsupported customer department Skill template path")
+            output = "skills/department/" + parts[4] + "/SKILL.md"
         if output in staging:
             raise ValueError("Duplicate output path: " + output)
         staging[output] = data

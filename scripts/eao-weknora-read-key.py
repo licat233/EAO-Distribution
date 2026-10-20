@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create/adopt one WeKnora retrieve-only API key for EAO General Profile.
+"""Create/adopt independently scoped WeKnora retrieve-only API keys per Profile.
 
 Bounded by the company-owned KB, owner token and private mode-0600 store.
 Derived from Sunylive's accepted native WeKnora tenant API-key workflow.
@@ -14,6 +14,9 @@ import re
 import stat
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eao_profile_contracts import employee_profiles, knowledge_paths, validate_company_pack
 
 import yaml
 
@@ -99,6 +102,7 @@ def main():
     ap.add_argument("--secrets-dir", type=Path, required=True)
     ap.add_argument("--qualification", action="store_true")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--enterprise-data", action="store_true")
     args = ap.parse_args()
     if not args.qualification:
         raise ValueError("Draft release: --qualification is required")
@@ -116,23 +120,16 @@ def main():
     company = yaml.safe_load(company_file.read_text(encoding="utf-8"))
     if not isinstance(company, dict):
         raise ValueError("Invalid Company Pack")
-    profiles = company.get("profiles") or []
-    general = next((p for p in profiles if p.get("id") == "general"), None)
-    if general is None:
-        raise ValueError("General Profile not declared in Company Pack")
-    kb_names = general.get("knowledge_bases") or []
-    if len(kb_names) != 1:
-        raise ValueError("General Profile must select exactly one Knowledge Base")
-    defs = company.get("knowledge", {}).get("knowledge_bases") or []
-    matching_defs = [x for x in defs if x.get("id") == kb_names[0]]
-    if len(matching_defs) != 1:
-        raise ValueError("Ambiguous or missing general Knowledge Base definition")
-    kb_def = matching_defs[0]
-    display_name = mod.required(kb_def.get("name"), "General Knowledge Base name")
+    selected_data = any((company.get("capabilities") or {}).get(name, {}).get("enabled") is True
+                        for name in ("enterprise_archive", "eao_ledger"))
+    if selected_data != args.enterprise_data:
+        raise ValueError("Enterprise Data capability selection requires explicit --enterprise-data")
+    profiles = validate_company_pack(company, root,
+        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
+        if args.enterprise_data else frozenset())
     company_id = mod.required(company.get("company", {}).get("id"), "Company ID")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,60}", company_id):
         raise ValueError("Company ID is not safe for key naming")
-    key_name = "eao-" + company_id + "-general-retrieve"
     credentials = args.secrets_dir.resolve(strict=True)
     owner = mod.read_env(credentials / "weknora-owner.env")
     api = mod.Api(mod.safe_local_url(
@@ -143,23 +140,32 @@ def main():
         mod.required(owner.get("WEKNORA_OWNER_PASSWORD"), "WEKNORA_OWNER_PASSWORD"))
     knowledge_bases = mod.collection(api.request("/knowledge-bases"), "WeKnora KBs",
                                      ("knowledge_bases", "items", "list"))
-    kb = exact_one(knowledge_bases, display_name, "company Knowledge Base")
-    kb_id = mod.required(kb.get("id"), "Runtime KB id")
-    provision(api, tenant, kb_id, key_name,
-              credentials / "weknora-general-key", apply=args.apply)
-    if args.apply:
-        kb_path = credentials / "weknora-general-kb-id"
-        if kb_path.is_symlink():
-            raise ValueError("KB identity file cannot be a symlink")
-        if kb_path.exists():
-            if (stat.S_IMODE(kb_path.stat().st_mode) & 0o077
-                    or kb_path.read_text(encoding="utf-8").strip() != kb_id):
-                raise ValueError("Existing KB identity file conflicts with company selection")
-        else:
+    defs = {row["id"]: row for row in company["knowledge"]["knowledge_bases"]}
+    resolved = []
+    # Resolve *all* keys and known local bindings before creating any new key.
+    for profile in profiles:
+        pid = profile["id"]
+        kb_def = defs[profile["knowledge_bases"][0]]
+        kb = exact_one(knowledge_bases, kb_def["name"], "company Knowledge Base")
+        kb_id = str(mod.required(kb.get("id"), "Runtime KB id"))
+        if not re.fullmatch(r"[A-Za-z0-9-]{8,128}", kb_id):
+            raise ValueError("Invalid runtime Knowledge Base ID: " + pid)
+        key_path, kb_path = knowledge_paths(credentials, pid)
+        if kb_path.is_symlink() or (kb_path.exists() and (
+                not kb_path.is_file()
+                or stat.S_IMODE(kb_path.stat().st_mode) & 0o077
+                or kb_path.read_text(encoding="utf-8").strip() != kb_id)):
+            raise ValueError("Existing KB identity conflicts with Profile: " + pid)
+        resolved.append((pid, kb_id, key_path, kb_path))
+    for pid, kb_id, key_path, kb_path in resolved:
+        key_name = "eao-" + company_id + "-" + pid + "-retrieve"
+        provision(api, tenant, kb_id, key_name, key_path, apply=args.apply)
+        if args.apply and not kb_path.exists():
             fd = os.open(str(kb_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as file:
                 file.write(kb_id + chr(10))
-    print("GENERAL_KB_KEY_SCOPED; CHAT_INTEGRATION_STILL_PENDING")
+    print("PROFILE_KB_KEYS_SCOPED profiles=" + str(len(profiles)) +
+          "; CHAT_INTEGRATION_STILL_PENDING")
 
 
 if __name__ == "__main__":

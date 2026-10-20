@@ -1,30 +1,40 @@
-schema_version: 1
+schema_version: 2
 contract_kind: eao_company_pack
 role: company_non_secret_desired_state
 
+# The executable Company Pack has ONE authority: schema_version 2.
+# Earlier v1 fixtures described a design-only shape and are not runtime input.
 required_top_level:
   - schema_version
   - company
-  - profiles
-  - employee_groups
+  - deployment
+  - core_network
+  - core_provisioning
   - knowledge
-  - models
+  - agent_runtime
+  - mcp_control_plane
+  - profiles
+  - employee_access
   - capabilities
-  - skills
-  - branding
-  - deployment_overrides
+  - models
 
 allowed_top_level:
   - schema_version
   - company
-  - profiles
-  - employee_groups
+  - deployment
+  - core_network
+  - core_provisioning
   - knowledge
-  - models
+  - agent_runtime
+  - mcp_control_plane
+  - profiles
+  - employee_access
   - capabilities
-  - skills
-  - branding
-  - deployment_overrides
+  - email_governance
+  - production
+  - models
+  - secrets
+  - secret_refs
 
 company:
   required:
@@ -41,7 +51,9 @@ allowed_fact_classes:
   - logical_knowledge_names
   - profile_templates
   - branding_selection
-  - small_deployment_overrides
+  - private_core_network_desired_state
+  - symbolic_provisioning_bindings
+  - company_host_identity
 
 forbidden_fact_classes:
   - component_release_ownership
@@ -51,7 +63,17 @@ forbidden_fact_classes:
   - secret_values
   - reference_host_defaults
 
-deployment_overrides:
-  purpose: exceptional_company_specific_non_secret_overrides
-  keep_small: true
+deployment:
+  role: non_secret_company_host_and_access_desired_state
+  release_software_ownership: forbidden
+  secret_values: forbidden
+
+core_provisioning:
+  secret_values: forbidden
+  symbolic_refs_only: true
+
+operational_boundaries:
+  employee_profile_group_and_kb_match_required: true
+  employee_mcp_exposure_default: disabled
+  reference_runtime_copy_allowed: false
   host_pack_replacement: forbidden

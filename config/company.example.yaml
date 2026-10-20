@@ -109,6 +109,8 @@ mcp_control_plane:
   profile_allowlists:
     general:
       - weknora
+    # Add a separate exact "weknora" list for every enabled employee Profile.
+    # Never inherit another department's MCP or API grants implicitly.
 
 profiles:
   - id: general
@@ -118,6 +120,12 @@ profiles:
       - all-employees
     knowledge_bases:
       - company-general
+    skills:
+      - company-knowledge
+    # Optional department Profile example:
+    # sales -> skills: [company-knowledge, department-sales]
+    # Each enabled department must also have its own employee group, KB and
+    # mcp_control_plane.profile_allowlists.sales: [weknora].
     capabilities:
       terminal: false
       code_execution: false
@@ -149,6 +157,13 @@ capabilities:
   eao_ledger:
     enabled: false
     allowed_profiles: []
+    # Required only when enabled; symbolic DSN ref stays in protected storage.
+    storage_scope: dedicated-company
+    database_company_id: null
+    database_name: null # e.g. eao_example_company; verified against protected DSN
+    dsn_ref: null
+    access: read-write-audited # ledger_record_content changes history; not read-only
+    tool_grants: {} # exact per-Profile MCP tool allowlists; reads/writes separately
 
   enterprise_archive:
     enabled: false
@@ -156,6 +171,11 @@ capabilities:
     catalog_path: null
     config_path: null
     source_credential_ref: null
+    # Each enabled Profile has an exact list of allowed native Archive tools.
+    tool_grants: {}
+    file_delivery:
+      enabled: false
+      allowed_profiles: [] # subset of enterprise_archive.allowed_profiles
 
   enterprise_web_research:
     enabled: false

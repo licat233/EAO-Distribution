@@ -130,6 +130,70 @@ Hermes native Profile/Gateway → Open WebUI employee group/model binding →
 functional acceptance. Current draft does not certify that sequence as
 production-ready.
 
+## Portable employee Profiles (development batch)
+
+The candidate now bundles **generic distribution SOUL templates**, not ARMOR
+reference/production Profile instructions. config/company.example.yaml is the
+reusable schema_version 2 Company Pack shape; the canonical authority schema is
+distribution/company-pack.schema.yaml. A v1 Company Pack is not executable.
+Synthetic contract fixtures cannot be used for a real qualification deployment
+until real company/model bindings are selected and approved.
+
+For each employee Profile selected in the protected runtime Company Pack:
+
+- Use a bundled Profile SOUL template. Only the named employee groups can reach
+  that Profile through the corresponding Open WebUI route.
+- Declare exactly one Knowledge Base whose allowed_groups includes every
+  employee group assigned to the Profile. Multiple KBs and advanced tools are
+  not silently enabled by this draft.
+- In protected hermes.env, supply a distinct HERMES_<PROFILE>_API_KEY,
+  alongside the separate control-plane key and authorized provider credentials.
+- In protected provision.env, supply HERMES_<PROFILE>_BASE_URL at
+  http://host.docker.internal:<port>/p/<id>/v1.
+- Retrieval bootstrap creates/adopts a separate retrieve-only WeKnora key and
+  protected runtime KB ID as weknora-<id>-key and weknora-<id>-kb-id.
+  Hermes binds each Profile only to its own scoped retrieval key and KB.
+
+The selected Profile now requires an explicit
+mcp_control_plane.profile_allowlists.<profile-id> entry beginning with
+[weknora]. Optional Archive/Ledger MCPs may be added only when their matching
+capability is explicitly enabled, their allowed_profiles includes that Profile
+and its separately audited tool_grants are valid. Optionally declare Profile-
+specific approved Skills:
+[company-knowledge, department-sales] for Sales, replacing sales with the
+matching department name for any of the other bundled department templates.
+Only the listed, package-owned Skill directories are loaded. Memory stays off.
+Any active terminal, code, delegation, Web or Self-Evolution request fails
+closed until an independently accepted capability provisioner exists.
+
+For an isolated synthetic qualification host, provide unique mode-0600
+employee-test-<profile-id>.env for each enabled Profile, with
+WEBUI_EMPLOYEE_EMAIL, WEBUI_EMPLOYEE_PASSWORD and WEBUI_EMPLOYEE_NAME.
+The General Profile may still use the legacy employee-test.env filename.
+The qualification prepare phase provisions these synthetic employee identities
+and only their declared group memberships; it never creates real employees.
+
+After each Profile's synthetic document is ingested, indexed and verified,
+run the per-Profile accept phase separately:
+
+    ./qualify-eao.sh --qualification --apply --phase accept --profile sales \
+      --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials \
+      --question "synthetic approved question" --expected-marker "fixture marker"
+
+The acceptance program checks the employee's authorized Assistant, denies
+unrelated visible Assistants, checks Hermes cross-Profile key rejection, verifies
+Profile-scoped WeKnora search and other-KB denial, and requires a grounded
+marker in both Hermes and employee Open WebUI answers. Repeating this for each
+Profile with independent markers is required for qualification.
+This lane does not automate fixture ingestion or certify browser/saved-chat flow.
+
+**Development status:** only offline fixture/permission tests exist for this
+multi-Profile path. No real multi-Profile employee E2E has been accepted.
+Department-specific Skills are currently knowledge-only guidance, not their
+ARMOR production capabilities; NAS, Ledger, voice, image, file delivery and
+other advanced functionality remain separate unfinished development work.
+Do not call a customer install READY based on Profile creation.
+
 ## Employee-to-knowledge qualification entry
 
 Run \`./qualify-eao.sh --company /etc/eao/company.yaml --secrets-dir /etc/eao/credentials\`
@@ -175,6 +239,131 @@ and authenticates with a per-profile \`retrieve\`-only WeKnora key. It has no
 create/update/delete knowledge tools. Both the key and KB ID remain outside
 Git, in mode-0600 local files. This is a bounded, reuse-oriented adapter, not
 a parallel enterprise knowledge store.
+
+## Optional native Enterprise Data / File Delivery qualification wiring
+
+The draft Core path now supports **explicitly selected**, company-scoped,
+Profile-specific runtime bindings without a new control daemon:
+
+- Enterprise Archive: existing Catalog MCP via a company-selected isolated
+  Python environment, existing protected SQLite Catalog and share map. The
+  process identity is bound to one employee Profile and its explicitly permitted
+  tool set. The corresponding NAS shares must already be mounted **read-only**.
+- EAO Ledger: existing native PostgreSQL MCP adapter via a separately installed
+  restricted Python interpreter. The protected ledger-dsn file must be 0600.
+  Its actual URL database name must match the explicit company-bound database
+  name in the Company Pack. Neither raw DSN nor database grants belong in YAML.
+  Docker socket access is NOT granted to Hermes or employees for Ledger.
+- File Delivery: optional Open WebUI Docker Compose **overlay**, retaining its
+  existing persistent data volume, with read-only mounts of only the Archive
+  resolver code and metadata/cache runtime. It never mounts raw NAS shares in
+  the WebUI container. A bounded native Admin Function reconciler keeps the
+  Filter non-global and attaches it only to approved employee Models while
+  preserving existing Filter IDs, group read grants, and model parameters.
+
+Example protected Company Pack selection (illustrative, not ready to apply):
+
+    capabilities:
+      enterprise_archive:
+        enabled: true
+        allowed_profiles: [general]
+        catalog_path: /srv/company-eao/archive/catalog.sqlite
+        config_path: /srv/company-eao/archive/config.json
+        source_credential_ref: company-nas-readonly
+        tool_grants:
+          general: [archive_visible_shares, archive_search,
+                    archive_list_directory, archive_get_metadata,
+                    archive_read_pdf_text]
+        file_delivery:
+          enabled: true
+          allowed_profiles: [general]
+      eao_ledger:
+        enabled: true
+        allowed_profiles: [general]
+        storage_scope: dedicated-company
+        database_company_id: example-company
+        database_name: eao_example_company
+        dsn_ref: example-company-ledger
+        access: read-write-audited
+        tool_grants:
+          general: [ledger_search_content, ledger_get_content]
+    mcp_control_plane:
+      profile_allowlists:
+        general: [weknora, enterprise-archive, eao-ledger]
+
+When enabled, the protected hermes.env must also select the two isolated,
+dependency-complete executables EAIO_ARCHIVE_PYTHON and EAIO_LEDGER_PYTHON,
+and EAIO_LEDGER_DSN_REF matching the symbolic Company Pack dsn_ref.
+Use separate native Python environments with the declared Archive requirements
+(mcp, pypdf) and Ledger requirements (mcp, psycopg); do NOT grant Docker
+administration privileges to employee Profiles. A dedicated-company
+PostgreSQL database and its existing migration schema must be prepared by
+the responsible authorized operator separately; this draft does not create
+accounts or databases implicitly.
+
+For a **new, isolated qualification instance**, after mounting authorized NAS
+shares read-only and creating an external mode-0600 Archive share map, use
+the optional --enterprise-data and --archive-config flags with qualify-eao.sh.
+The prepare phase initializes the local Catalog (not NAS content), sets up
+optional per-Profile native MCPs and existing Core APIs. The optional
+--file-delivery flag additionally authorizes the bounded WebUI-only Compose
+mount overlay and native File Delivery Filter activation. File Delivery requires
+Archive file_delivery.enabled=true and an authorized Profile grant including
+archive_get_metadata; the overlay is not part of default Core installation.
+
+For an existing Catalog, the initializer **reuses** it without a scan unless
+--refresh is explicitly selected. The scan code refuses root and refuses
+unmounted or writable NAS shares. Missing Catalog, missing DSN, stale
+credentials, unowned WebUI container, invalid mounts, existing conflicting
+native Functions or changed model group permissions block activation.
+
+**Important:** Native configuration generation, controlled bootstrap, and
+offline tests exist. This is not a certified runtime or proof of a user
+receiving an attachment. Per-Profile live MCP responses, a real Ledger
+database, a real indexed NAS, saved chat file relation, the actual current
+user receiving the file, and negative cross-department cases still require
+independent qualification acceptance evidence. No production changes are
+authorized from this README.
+
+## Optional Enterprise Data capability planning (no runtime activation)
+
+The current candidate includes a separate **read-only planning** check for
+NAS Catalog and EAO Ledger selections:
+
+    python3 scripts/eao-enterprise-data-plan.py       --company /etc/eao/company.yaml       --archive-config /etc/eao/archive-shares.json
+
+The standalone Archive access map must be owner-only (mode 0600) and declare
+company-local absolute paths, logical shares and exact employee Profile grants.
+Each share grant must be a subset of enterprise_archive.allowed_profiles.
+The Company Pack also declares the external Archive Catalog and config paths
+and a symbolic NAS read-only credential reference; no SMB username, password
+or NAS file content is emitted by the planner.
+
+For Ledger, declare eao_ledger.allowed_profiles, a dedicated-company storage
+scope, database_company_id matching company.id, a symbolic dsn_ref and an
+explicit read-write-audited access mode. The current native Ledger MCP offers
+record/update operations, so it is **not** a read-only search adapter; a
+separate company-owned database and access review are essential.
+
+Output deliberately reports PLAN_ONLY_NOT_PROVISIONED. No share mount scan,
+catalog build, database connection, credential read, MCP registration, File
+Delivery binding, or employee tool grant happens in this step.
+The Core provisioners continue refusing enabled Archive/Ledger capabilities
+until these runtime adapters and tests are implemented and accepted. The
+File Delivery eligibility list is not an assertion that delivery is available.
+These checks must never be mistaken for finished Distribution integration.
+
+## Customer artifact portability rule
+
+This draft customer artifact excludes ARMOR reference-host configuration and
+provisioning playbooks that contain company-specific paths or runtime snapshots.
+They remain in the source repository for maintainer use only. The candidate
+builder explicitly rejects reference-host paths, ARMOR-specific MIC automation
+and unlisted files. Distribution capabilities and MCP configuration must come
+from a selected Company Pack and separately implemented portable adapters,
+not inherited from ARMOR reference runtime snapshots.
+The absence of reference-only files does not certify Archive, Ledger or
+future full-Distribution functionality.
 
 ## Exact artifact staging, selection and rollback (qualification only)
 

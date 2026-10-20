@@ -21,6 +21,10 @@ from urllib.request import urlopen
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eao_profile_contracts import employee_profiles, credential_prefix, knowledge_paths, profile_skill_dirs, validate_company_pack
+from eao_enterprise_data_runtime import runtime_mcp_servers
+
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "distribution/releases/2.0.0-ubuntu-26.04.yaml"
 INDEX = ROOT / "EAO-DISTRIBUTION.json"
@@ -67,7 +71,9 @@ def atomic_secrets(path: Path, data: dict[str, str]) -> None:
             f.write(k + "=" + val + "\n")
 
 
-def safe_config(path: Path, model: str, provider: str, *, mcp_python: Path | None = None) -> None:
+def safe_config(path: Path, model: str, provider: str, *, mcp_python: Path | None = None,
+                skill_dirs: list[str] | None = None,
+                extra_mcp: dict[str, dict] | None = None) -> None:
     if path.is_symlink() or not path.is_file():
         raise ValueError("Expected Hermes generated config file missing")
     cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -97,16 +103,63 @@ def safe_config(path: Path, model: str, provider: str, *, mcp_python: Path | Non
                 },
             }
         }
+        if not skill_dirs or any(not (Path(directory) / "SKILL.md").is_file()
+                                 for directory in skill_dirs):
+            raise ValueError("Profile Skill directories must be explicitly approved and bundled")
         cfg["skills"] = {
-            "external_dirs": [str(ROOT / "skills/shared/general/company-knowledge-answers")],
+            "external_dirs": skill_dirs,
             "project_discovery": False,
         }
+        for name, setting in (extra_mcp or {}).items():
+            if name not in ("enterprise-archive", "eao-ledger"):
+                raise ValueError("Unsupported optional MCP target")
+            if not isinstance(setting, dict) or not setting.get("tools", {}).get("include"):
+                raise ValueError("Optional MCP must have bounded tool grants")
+            cfg["mcp_servers"][name] = setting
+            cfg["platform_toolsets"]["api_server"].append("mcp-" + name)
+    elif extra_mcp:
+        raise ValueError("Optional MCPs require scoped WeKnora Profile baseline")
     # Only the trusted Profile API is exposed to Open WebUI.
     # Do not automatically grant terminal, coding or unapproved MCP tools.
     tmp = path.with_name(path.name + ".eaio-tmp")
     with tmp.open("x", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
     tmp.replace(path)
+
+
+def resolve_profile_bindings(profiles, settings, secrets_dir: Path):
+    """Inspect every protected per-Profile binding before installation."""
+    key_default = required(settings, "HERMES_CONTROL_API_KEY")
+    if len(key_default) < 24:
+        raise ValueError("Hermes control API key must be at least 24 characters")
+    keys = [key_default]
+    bindings = {}
+    # Resolve every Profile and scoped WeKnora binding before installing Hermes.
+    for profile in profiles:
+        pid = profile["id"]
+        key = required(settings, credential_prefix(pid) + "_API_KEY")
+        if len(key) < 24:
+            raise ValueError("Hermes Profile API key must be at least 24 characters: " + pid)
+        keys.append(key)
+        retrieval_file, kb_file = knowledge_paths(secrets_dir, pid)
+        for file in (retrieval_file, kb_file):
+            if file.is_symlink() or not file.is_file():
+                raise ValueError("Profile scoped knowledge binding unavailable: " + pid)
+            if stat.S_IMODE(file.stat().st_mode) & 0o077:
+                raise ValueError("Profile knowledge binding must be owner-only: " + pid)
+        token = retrieval_file.read_text(encoding="utf-8").strip()
+        kb_id = kb_file.read_text(encoding="utf-8").strip()
+        if len(token) < 12 or not re.fullmatch(r"[A-Za-z0-9-]{8,128}", kb_id):
+            raise ValueError("Invalid scoped knowledge binding: " + pid)
+        if pid == "general" and settings.get("WEKNORA_READ_API_KEY") and settings["WEKNORA_READ_API_KEY"] != token:
+            raise ValueError("Conflicting General retrieval credentials")
+        bindings[pid] = (key, token, kb_id)
+    if len(keys) != len(set(keys)):
+        raise ValueError("Control and employee Profile API keys must all be distinct")
+    retrieval_keys = [item[1] for item in bindings.values()]
+    if len(retrieval_keys) != len(set(retrieval_keys)):
+        raise ValueError("Employee WeKnora retrieval keys must be distinct per Profile")
+    return key_default, bindings
 
 
 def main() -> None:
@@ -117,6 +170,9 @@ def main() -> None:
     ap.add_argument("--qualification", action="store_true")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--start-gateway", action="store_true")
+    ap.add_argument("--enterprise-data", action="store_true",
+                    help="Explicitly bind authorized native Archive/Ledger MCPs on a fresh host")
+    ap.add_argument("--archive-config", type=Path)
     args = ap.parse_args()
     if not args.qualification:
         raise ValueError("Draft Ubuntu release: --qualification required")
@@ -135,23 +191,22 @@ def main() -> None:
     company = yaml.safe_load(company_file.read_text(encoding="utf-8"))
     if not isinstance(company, dict) or not isinstance(company.get("profiles"), list):
         raise ValueError("Company Pack must declare employee Profiles")
-    profiles = company["profiles"]
-    if not profiles or any(p.get("id") != "general" for p in profiles):
-        raise ValueError("First candidate supports only the general employee Profile")
+    selected_data = any((company.get("capabilities") or {}).get(name, {}).get("enabled") is True
+                        for name in ("enterprise_archive", "eao_ledger"))
+    if selected_data != args.enterprise_data:
+        raise ValueError("Selected Enterprise Data capabilities require explicit --enterprise-data")
+    if args.archive_config and not args.enterprise_data:
+        raise ValueError("--archive-config requires --enterprise-data")
+    profiles = validate_company_pack(
+        company, ROOT,
+        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
+        if args.enterprise_data else frozenset())
     secrets_dir = args.secrets_dir.resolve(strict=True)
     settings = protected_file(secrets_dir / "hermes.env")
-    retrieval_file = secrets_dir / "weknora-general-key"
-    if retrieval_file.exists() and not retrieval_file.is_symlink():
-        if stat.S_IMODE(retrieval_file.stat().st_mode) & 0o077:
-            raise ValueError("WeKnora retrieval-key file must be owner-only")
-        stored = retrieval_file.read_text(encoding="utf-8").strip()
-        if settings.get("WEKNORA_READ_API_KEY") and settings["WEKNORA_READ_API_KEY"] != stored:
-            raise ValueError("Conflicting WeKnora retrieval credentials")
-        settings["WEKNORA_READ_API_KEY"] = stored
-    key_default = required(settings, "HERMES_CONTROL_API_KEY")
-    key_general = required(settings, "HERMES_GENERAL_API_KEY")
-    if key_default == key_general or min(len(key_default), len(key_general)) < 24:
-        raise ValueError("Hermes default/general API keys must be distinct and at least 24 characters")
+    optional_mcp = runtime_mcp_servers(
+        company, secrets_dir=secrets_dir, settings=settings,
+        archive_config=args.archive_config) if args.enterprise_data else {}
+    key_default, bindings = resolve_profile_bindings(profiles, settings, secrets_dir)
     model = required(settings, "HERMES_MODEL_ID")
     provider = required(settings, "HERMES_MODEL_PROVIDER")
     # The Company Pack defines Desired State. Secret input may carry the
@@ -201,7 +256,9 @@ def main() -> None:
     if os.geteuid() == 0:
         raise ValueError("Run as the intended unprivileged service account, never root")
     print("HERMES_PLAN commit=" + COMMIT + " service_user=" + service_user +
-          " profiles=general gateway_systemd=" + str(args.start_gateway))
+          " profiles=" + ",".join(p["id"] for p in profiles) +
+          " gateway_systemd=" + str(args.start_gateway) +
+          " enterprise_data=" + str(args.enterprise_data))
     if not args.apply:
         return
     url = ("https://raw.githubusercontent.com/NousResearch/hermes-agent/" + COMMIT
@@ -235,39 +292,39 @@ def main() -> None:
         "API_SERVER_KEY": key_default, "API_SERVER_HOST": host,
         "API_SERVER_PORT": port, "HERMES_CODEX_EVENT_STALE_TIMEOUT_SECONDS": "120"})
     safe_config(home / "config.yaml", model, provider)
-    subprocess_checked([str(hermes), "profile", "create", "general", "--no-skills"], env=env)
-    target = home / "profiles/general"
-    # Hermes 0.21.7 creates a placeholder .env for every new Profile.
-    # Only this newly-created tree is in scope, and no external identity exists.
-    profile_env = target / ".env"
-    if not profile_env.is_file() or profile_env.is_symlink():
-        raise ValueError("Hermes did not create the expected Profile credential placeholder")
-    profile_env.unlink()
-    kb_file = secrets_dir / "weknora-general-kb-id"
-    if not kb_file.is_file() or kb_file.is_symlink():
-        raise ValueError("The scoped WeKnora runtime KB ID must be provisioned first")
-    if stat.S_IMODE(kb_file.stat().st_mode) & 0o077:
-        raise ValueError("WeKnora KB ID file must be owner-only")
-    kb_id = kb_file.read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"[A-Za-z0-9-]{8,128}", kb_id):
-        raise ValueError("Invalid WeKnora runtime KB ID")
-    atomic_secrets(profile_env, {"API_SERVER_KEY": key_general,
-        provider_vars[provider]: provider_key,
-        "EAIO_WEKNORA_KB_ID": kb_id,
-        "WEKNORA_BASE_URL": required(settings, "WEKNORA_BASE_URL"),
-        "WEKNORA_API_KEY": required(settings, "WEKNORA_READ_API_KEY")})
     runtime_python = checkout / ".hermes/bin/python"
     if not runtime_python.is_file():
         raise ValueError("Pinned Hermes runtime Python unavailable for WeKnora MCP")
-    safe_config(target / "config.yaml", model, provider, mcp_python=runtime_python)
-    soul = ROOT / "profiles/general/SOUL.md"
-    if (target / "SOUL.md").exists():
-        (target / "SOUL.md").unlink()
-    shutil.copyfile(soul, target / "SOUL.md")
+    for profile in profiles:
+        pid = profile["id"]
+        subprocess_checked([str(hermes), "profile", "create", pid, "--no-skills"], env=env)
+        target = home / "profiles" / pid
+        # Official Hermes creates a placeholder .env for every new Profile.
+        profile_env = target / ".env"
+        if not profile_env.is_file() or profile_env.is_symlink():
+            raise ValueError("Hermes did not create expected Profile credential placeholder")
+        profile_env.unlink()
+        key, token, kb_id = bindings[pid]
+        atomic_secrets(profile_env, {"API_SERVER_KEY": key,
+            provider_vars[provider]: provider_key,
+            "EAIO_WEKNORA_KB_ID": kb_id,
+            "WEKNORA_BASE_URL": required(settings, "WEKNORA_BASE_URL"),
+            "WEKNORA_API_KEY": token})
+        safe_config(target / "config.yaml", model, provider, mcp_python=runtime_python,
+                    skill_dirs=profile_skill_dirs(profile, ROOT),
+                    extra_mcp=optional_mcp.get(pid, {}))
+        soul = ROOT / profile["template"]
+        dest = target / "SOUL.md"
+        if dest.is_symlink():
+            raise ValueError("Unexpected Hermes Profile SOUL symlink")
+        if dest.exists():
+            dest.unlink()
+        shutil.copyfile(soul, dest)
     if args.start_gateway:
         subprocess_checked([str(hermes), "gateway", "install", "--system",
             "--run-as-user", service_user, "--if-missing", "--start-now"], env=env)
-    print("HERMES_PINNED_PROFILE_CONFIGURED; CHAT_ACCEPTANCE_NOT_PROVEN")
+    print("HERMES_PINNED_PROFILES_CONFIGURED count=" + str(len(profiles)) +
+          "; EACH_PROFILE_E2E_ACCEPTANCE_NOT_PROVEN")
 
 
 if __name__ == "__main__":
