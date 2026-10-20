@@ -240,6 +240,28 @@ create/update/delete knowledge tools. Both the key and KB ID remain outside
 Git, in mode-0600 local files. This is a bounded, reuse-oriented adapter, not
 a parallel enterprise knowledge store.
 
+## Ledger database and isolated MCP prerequisite preparation (draft only)
+
+Before activating optional Archive/Ledger Profile grants on a new isolated
+qualification host, use two explicit, nonproduction preparation utilities:
+
+- scripts/eao-mcp-runtime-install.py: isolated Python runtime for archive or
+  ledger from an operator-approved local SHA-256 wheelhouse inventory
+  (schema_version=1; wheels contain filename and sha256). Uses pip --no-index,
+  does not replace existing runtimes, and requires --qualification --apply.
+- scripts/eao-ledger-bootstrap.py: separate admin and employee PostgreSQL
+  credential files (0600), dedicated new database, restricted app role, Ledger
+  schema and table grants. The default plan does not connect to PostgreSQL.
+  Creation requires --qualification --apply --create-new-database and rejects
+  pre-existing DB/roles rather than silently adopting/replacing them.
+
+On fresh Hermes employee Profile installation, an optional read-only database
+identity/schema/table-permission probe blocks invalid Ledger credentials.
+Database bootstrap failures can leave a partial new DB/role requiring manual
+review; no destructive automatic rollback is performed. Neither utility
+is automatically orchestrated by the Core installer yet. No real PostgreSQL
+installation or live employee MCP acceptance is claimed by the offline tests.
+
 ## Optional native Enterprise Data / File Delivery qualification wiring
 
 The draft Core path now supports **explicitly selected**, company-scoped,

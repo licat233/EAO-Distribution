@@ -205,7 +205,7 @@ def main() -> None:
     settings = protected_file(secrets_dir / "hermes.env")
     optional_mcp = runtime_mcp_servers(
         company, secrets_dir=secrets_dir, settings=settings,
-        archive_config=args.archive_config) if args.enterprise_data else {}
+        archive_config=args.archive_config, probe_ledger=args.apply) if args.enterprise_data else {}
     key_default, bindings = resolve_profile_bindings(profiles, settings, secrets_dir)
     model = required(settings, "HERMES_MODEL_ID")
     provider = required(settings, "HERMES_MODEL_PROVIDER")

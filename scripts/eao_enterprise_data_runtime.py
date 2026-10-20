@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import subprocess
 import stat
 import sqlite3
 from urllib.parse import unquote, urlsplit
@@ -70,8 +71,56 @@ def _profile_grants(capability: dict, profile: str, allow: frozenset[str],
     return actual
 
 
+LEDGER_PROBE_CODE = """\
+import os
+from pathlib import Path
+import psycopg
+
+dsn = Path(os.environ["EAIO_LEDGER_DSN_FILE"]).read_text().strip()
+with psycopg.connect(dsn, connect_timeout=4) as db:
+    with db.cursor() as cur:
+        cur.execute("SELECT current_database(), current_user")
+        assert cur.fetchone() == (
+            os.environ["EAIO_LEDGER_EXPECT_DB"], os.environ["EAIO_LEDGER_EXPECT_ROLE"]
+        )
+        cur.execute("SELECT to_regclass('ledger.ledger_events'), to_regclass('ledger.content_index')")
+        assert all(cur.fetchone()), "Ledger tables missing"
+        cur.execute(
+            "SELECT "
+            "has_schema_privilege(current_user, 'ledger', 'USAGE'), "
+            "has_table_privilege(current_user, 'ledger.ledger_events', 'SELECT'), "
+            "has_table_privilege(current_user, 'ledger.ledger_events', 'INSERT'), "
+            "has_table_privilege(current_user, 'ledger.content_index', 'SELECT'), "
+            "has_table_privilege(current_user, 'ledger.content_index', 'INSERT'), "
+            "has_table_privilege(current_user, 'ledger.content_index', 'UPDATE'), "
+            "has_table_privilege(current_user, 'ledger.ledger_events', 'UPDATE'), "
+            "has_table_privilege(current_user, 'ledger.content_index', 'DELETE')"
+        )
+        grants = cur.fetchone()
+        assert all(grants[:6]) and not any(grants[6:]), "Ledger grants mismatch"
+"""
+
+
+def verify_ledger_runtime_access(python: str, dsn_file: Path,
+                                 database: str, role: str) -> None:
+    """Read-only schema and privilege check before an employee MCP is enabled.
+
+    No credential is interpolated into code, process arguments or logs.
+    """
+    env = {
+        "EAIO_LEDGER_DSN_FILE": str(dsn_file),
+        "EAIO_LEDGER_EXPECT_DB": database,
+        "EAIO_LEDGER_EXPECT_ROLE": role,
+    }
+    subprocess.run(
+        [python, "-c", LEDGER_PROBE_CODE],
+        env={**os.environ, **env}, check=True, timeout=12, capture_output=True
+    )
+
+
 def runtime_mcp_servers(company: dict, *, secrets_dir: Path, settings: dict,
-                        archive_config: Path | None = None) -> dict[str, dict]:
+                        archive_config: Path | None = None,
+                        probe_ledger: bool = False) -> dict[str, dict]:
     """Validate optional runtime inputs and return only declared Profile MCPs."""
     profiles = validate_company_pack(
         company, ROOT, allowed_enabled=plan.DATA_CAPS)
@@ -140,6 +189,12 @@ def runtime_mcp_servers(company: dict, *, secrets_dir: Path, settings: dict,
                 or not parts.hostname or not parts.path.startswith("/")
                 or unquote(parts.path[1:]) != expected_name):
             raise ValueError("Ledger DSN database target differs from isolated Company Pack")
+        if probe_ledger:
+            try:
+                verify_ledger_runtime_access(
+                    ledger_binary, ledger_dsn, expected_name, unquote(parts.username or ""))
+            except (subprocess.SubprocessError, OSError, AssertionError) as exc:
+                raise ValueError("Ledger DB schema/permissions readiness check failed") from None
 
     bindings = {pid: {} for pid in selected}
     for pid, profile in selected.items():
