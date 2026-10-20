@@ -80,11 +80,13 @@ dsn = Path(os.environ["EAIO_LEDGER_DSN_FILE"]).read_text().strip()
 with psycopg.connect(dsn, connect_timeout=4) as db:
     with db.cursor() as cur:
         cur.execute("SELECT current_database(), current_user")
-        assert cur.fetchone() == (
+        if cur.fetchone() != (
             os.environ["EAIO_LEDGER_EXPECT_DB"], os.environ["EAIO_LEDGER_EXPECT_ROLE"]
-        )
+        ):
+            raise RuntimeError("Ledger database or role identity mismatch")
         cur.execute("SELECT to_regclass('ledger.ledger_events'), to_regclass('ledger.content_index')")
-        assert all(cur.fetchone()), "Ledger tables missing"
+        if not all(cur.fetchone()):
+            raise RuntimeError("Ledger tables missing")
         cur.execute(
             "SELECT "
             "has_schema_privilege(current_user, 'ledger', 'USAGE'), "
@@ -97,7 +99,21 @@ with psycopg.connect(dsn, connect_timeout=4) as db:
             "has_table_privilege(current_user, 'ledger.content_index', 'DELETE')"
         )
         grants = cur.fetchone()
-        assert all(grants[:6]) and not any(grants[6:]), "Ledger grants mismatch"
+        if not all(grants[:6]) or any(grants[6:]):
+            raise RuntimeError("Ledger grants mismatch")
+        cur.execute(
+            "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication "
+            "FROM pg_roles WHERE rolname = current_user"
+        )
+        elevated = cur.fetchone()
+        if elevated is None or any(elevated):
+            raise RuntimeError("Ledger runtime role has privileged account attributes")
+        cur.execute(
+            "SELECT has_schema_privilege(current_user, 'ledger', 'CREATE'), "
+            "has_database_privilege(current_database(), 'CREATE')"
+        )
+        if any(cur.fetchone()):
+            raise RuntimeError("Ledger runtime role has DDL privileges")
 """
 
 

@@ -47,6 +47,34 @@ def protected_file(path: Path) -> dict[str, str]:
     return data
 
 
+def merge_optional_settings(settings: dict[str, str], secrets_dir: Path,
+                            company: dict, enabled: bool) -> dict[str, str]:
+    """Load only generated non-secret bindings; never override model or keys."""
+    file = secrets_dir / "enterprise-capabilities.env"
+    selected = {"enterprise_archive", "eao_ledger"}
+    if not enabled:
+        if file.exists() or file.is_symlink():
+            raise ValueError("Stale Enterprise Data binding for disabled Company Pack")
+        return settings
+    bindings = protected_file(file)
+    permitted = {"EAIO_ARCHIVE_PYTHON", "EAIO_LEDGER_PYTHON", "EAIO_LEDGER_DSN_REF"}
+    expected = set()
+    for name, var in (("enterprise_archive", "EAIO_ARCHIVE_PYTHON"),
+                      ("eao_ledger", "EAIO_LEDGER_PYTHON")):
+        if (company.get("capabilities") or {}).get(name, {}).get("enabled") is True:
+            expected.add(var)
+    if "EAIO_LEDGER_PYTHON" in expected:
+        expected.add("EAIO_LEDGER_DSN_REF")
+        if bindings.get("EAIO_LEDGER_DSN_REF") != company["capabilities"]["eao_ledger"]["dsn_ref"]:
+            raise ValueError("Ledger symbolic DSN reference differs from Company Pack")
+    if set(bindings) != expected or set(bindings) - permitted:
+        raise ValueError("Missing/extra generated Enterprise Data runtime bindings")
+    for name, value in bindings.items():
+        if not value or (name in settings and settings[name] != value):
+            raise ValueError("Conflicting Enterprise Data runtime binding: " + name)
+    return {**settings, **bindings}
+
+
 def required(data: dict, name: str) -> str:
     value = data.get(name)
     if not isinstance(value, str) or not value.strip() or value.startswith("<"):
@@ -202,7 +230,9 @@ def main() -> None:
         allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
         if args.enterprise_data else frozenset())
     secrets_dir = args.secrets_dir.resolve(strict=True)
-    settings = protected_file(secrets_dir / "hermes.env")
+    settings = merge_optional_settings(
+        protected_file(secrets_dir / "hermes.env"), secrets_dir,
+        company, args.enterprise_data)
     optional_mcp = runtime_mcp_servers(
         company, secrets_dir=secrets_dir, settings=settings,
         archive_config=args.archive_config, probe_ledger=args.apply) if args.enterprise_data else {}

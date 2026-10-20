@@ -219,6 +219,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, TypeError, KeyError) as exc:
+    except Exception as exc:
+        # Database server errors can include credentials or connection strings.
+        # Detailed evidence remains in restricted local operator logs, not stderr.
         print("BLOCKED: " + type(exc).__name__, file=sys.stderr)
         sys.exit(2)

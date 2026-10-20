@@ -15,9 +15,15 @@ PROFILE='general'
 ENTERPRISE_DATA=false
 FILE_DELIVERY=false
 ARCHIVE_CONFIG=''
+OPTIONAL_RUNTIME_ROOT=''
+WHEELHOUSE=''
+WHEEL_INVENTORY=''
+LEDGER_ADMIN_DSN=''
+CREATE_NEW_LEDGER=false
+RESUME_OPTIONAL=false
 while (( $# )); do
   case "$1" in
-    --company|--secrets-dir|--runtime-root|--question|--expected-marker|--phase|--profile|--archive-config)
+    --company|--secrets-dir|--runtime-root|--question|--expected-marker|--phase|--profile|--archive-config|--optional-runtime-root|--wheelhouse|--wheelhouse-inventory|--ledger-admin-dsn)
       flag="$1"; [[ $# -ge 2 ]] || { echo "Missing value: $flag" >&2; exit 2; }
       case "$flag" in
         --company) COMPANY="$2";;
@@ -28,12 +34,18 @@ while (( $# )); do
         --phase) PHASE="$2";;
         --profile) PROFILE="$2";;
         --archive-config) ARCHIVE_CONFIG="$2";;
+        --optional-runtime-root) OPTIONAL_RUNTIME_ROOT="$2";;
+        --wheelhouse) WHEELHOUSE="$2";;
+        --wheelhouse-inventory) WHEEL_INVENTORY="$2";;
+        --ledger-admin-dsn) LEDGER_ADMIN_DSN="$2";;
       esac
       shift 2;;
     --qualification) shift;;
     --apply) APPLY=true; shift;;
     --allow-first-owner) FIRST_OWNER=true; shift;;
     --enterprise-data) ENTERPRISE_DATA=true; shift;;
+    --create-new-ledger) CREATE_NEW_LEDGER=true; shift;;
+    --resume-optional-bootstrap) RESUME_OPTIONAL=true; shift;;
     --file-delivery) FILE_DELIVERY=true; shift;;
     *) echo "Unsupported option: $1" >&2; exit 2;;
   esac
@@ -49,6 +61,24 @@ if [[ "$FILE_DELIVERY" == true ]]; then
     echo "--file-delivery requires --enterprise-data and --archive-config" >&2; exit 2;
   }
 fi
+optional_args=()
+if [[ "$ENTERPRISE_DATA" == true ]]; then
+  [[ -n "$OPTIONAL_RUNTIME_ROOT" && -n "$WHEELHOUSE" && -n "$WHEEL_INVENTORY" ]] || {
+    echo "--enterprise-data requires --optional-runtime-root, --wheelhouse and --wheelhouse-inventory" >&2
+    exit 2
+  }
+  optional_args=(--qualification --company "$COMPANY" --secrets-dir "$SECRETS"
+    --runtime-root "$OPTIONAL_RUNTIME_ROOT" --wheelhouse "$WHEELHOUSE"
+    --inventory "$WHEEL_INVENTORY")
+  if [[ -n "$ARCHIVE_CONFIG" ]]; then optional_args+=(--archive-config "$ARCHIVE_CONFIG"); fi
+  if [[ -n "$LEDGER_ADMIN_DSN" ]]; then optional_args+=(--admin-dsn "$LEDGER_ADMIN_DSN"); fi
+  if [[ "$CREATE_NEW_LEDGER" == true ]]; then optional_args+=(--create-new-ledger); fi
+  if [[ "$RESUME_OPTIONAL" == true ]]; then optional_args+=(--resume); fi
+elif [[ -n "$OPTIONAL_RUNTIME_ROOT" || -n "$WHEELHOUSE" || -n "$WHEEL_INVENTORY" ||
+        -n "$LEDGER_ADMIN_DSN" || "$CREATE_NEW_LEDGER" == true || "$RESUME_OPTIONAL" == true ]]; then
+  echo "Optional bootstrap flags require --enterprise-data" >&2
+  exit 2
+fi
 data_flags=()
 archive_flags=()
 if [[ "$ENTERPRISE_DATA" == true ]]; then data_flags+=(--enterprise-data); fi
@@ -57,6 +87,9 @@ if [[ -n "$ARCHIVE_CONFIG" ]]; then
   archive_flags+=(--archive-config "$ARCHIVE_CONFIG")
 fi
 if [[ "$APPLY" != true ]]; then
+  if [[ "$ENTERPRISE_DATA" == true ]]; then
+    python3 "$ROOT/scripts/eao-optional-capabilities-bootstrap.py" "${optional_args[@]}"
+  fi
   bash "$ROOT/install.sh" --plan
   bash "$ROOT/reconcile.sh" --company "$COMPANY" "${data_flags[@]}"
   echo "QUALIFICATION_PLAN_ONLY; NO_HOST_MUTATIONS"
@@ -81,10 +114,9 @@ bash "$ROOT/reconcile.sh" --qualification --apply --component weknora \
   --company "$COMPANY" --secrets-dir "$SECRETS" "${data_flags[@]}"
 bash "$ROOT/bootstrap-weknora-read-key.sh" --qualification --apply \
   --company "$COMPANY" --secrets-dir "$SECRETS" "${data_flags[@]}"
-# When a company selects NAS, prepare only local Catalog metadata from
-# already-mounted read-only shares. Does not copy/modify source NAS contents.
-if [[ "$ENTERPRISE_DATA" == true && -n "$ARCHIVE_CONFIG" ]]; then
-  python3 "$ROOT/scripts/eao-archive-catalog-init.py"     --qualification --apply --company "$COMPANY" --archive-config "$ARCHIVE_CONFIG"
+# Explicit, journaled prerequisite preparation before employee MCP binding.
+if [[ "$ENTERPRISE_DATA" == true ]]; then
+  python3 "$ROOT/scripts/eao-optional-capabilities-bootstrap.py" "${optional_args[@]}" --apply
 fi
 bash "$ROOT/setup-hermes.sh" --qualification --apply --start-gateway \
   --company "$COMPANY" --secrets-dir "$SECRETS" --runtime-root "$RUNTIME" "${data_flags[@]}" "${archive_flags[@]}"

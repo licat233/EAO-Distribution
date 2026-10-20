@@ -262,6 +262,36 @@ review; no destructive automatic rollback is performed. Neither utility
 is automatically orchestrated by the Core installer yet. No real PostgreSQL
 installation or live employee MCP acceptance is claimed by the offline tests.
 
+## Company-scoped optional prerequisites and recovery (draft only)
+
+The optional prerequisite orchestrator installs only explicitly selected
+Archive/Ledger features on a new, authorized qualification instance. Its inputs
+are the protected external Company Pack v2, owner-only credential directory,
+owner-only runtime root (mode 0700), a complete **offline** wheelhouse, and a
+SHA-256 inventory listing every wheel. Enabled Ledger also requires protected
+runtime and migration-admin DSN files. No password is written to the Company
+Pack, Git, Hermes model config or step journal.
+
+Plan first using scripts/eao-optional-capabilities-bootstrap.py with explicit
+--qualification, --company, --secrets-dir, --runtime-root, --wheelhouse and
+--inventory inputs. Supply --archive-config for Archive and --admin-dsn for
+Ledger. Plan mode makes no database/network or runtime changes. Applying an
+empty-host Ledger selection additionally requires --apply --create-new-ledger.
+The existing qualify-eao.sh now accepts --enterprise-data,
+--optional-runtime-root, --wheelhouse, --wheelhouse-inventory,
+--ledger-admin-dsn, --archive-config and --create-new-ledger; all optional
+features stay disabled in the default Core flow.
+
+A 0600 step journal records the candidate source commit, Company Pack digest,
+wheelhouse inventory digest and stage state. A rerun must supply --resume
+(or --resume-optional-bootstrap via qualify-eao.sh) and must pass the same
+identity and postcondition checks; completed stages are not silently repeated.
+If a stage is marked started (including interrupted database creation), the
+script refuses automatic retry, deletion and destructive rollback. An operator
+must investigate and explicitly reconcile the actual state. This is safe,
+**bounded** continuation, not unattended repair or certified production
+recovery. Per-Profile real MCP calls and file delivery still need acceptance.
+
 ## Optional native Enterprise Data / File Delivery qualification wiring
 
 The draft Core path now supports **explicitly selected**, company-scoped,
