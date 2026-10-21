@@ -33,7 +33,9 @@ def structured(result):
 
 
 def validate_archive(visible: dict, found: dict, denied: dict, metadata: dict,
-                     *, allowed_share: str, denied_share: str, marker: str) -> dict:
+                     *, allowed_share: str, denied_share: str, marker: str,
+                     pdf: dict | None = None, expected_pdf_marker: str | None = None,
+                     denied_pdf: dict | None = None) -> dict:
     if (visible.get("status") != "SUCCESS"
             or allowed_share not in visible.get("shares", [])
             or denied_share in visible.get("shares", [])):
@@ -49,7 +51,20 @@ def validate_archive(visible: dict, found: dict, denied: dict, metadata: dict,
         raise ValueError("Cross-share search disclosed a forbidden result")
     if metadata.get("status") != "NOT_FOUND":
         raise ValueError("Cross-share metadata lookup did not refuse access")
-    return {"archive_native_read": "PASS", "archive_cross_share_denial": "PASS"}
+    checks = {"archive_native_read": "PASS", "archive_cross_share_denial": "PASS"}
+    if expected_pdf_marker is not None:
+        if (not isinstance(pdf, dict)
+                or pdf.get("status") != "SUCCESS"
+                or not isinstance(pdf.get("text"), str)
+                or expected_pdf_marker not in pdf["text"]
+                or pdf.get("truncated") is True
+                or pdf.get("page_start") != 1):
+            raise ValueError("Authorized PDF text extraction from the real MCP runtime failed")
+        checks["archive_pdf_text_read"] = "PASS"
+        if not isinstance(denied_pdf, dict) or denied_pdf.get("status") != "NOT_FOUND":
+            raise ValueError("Cross-share PDF body read did not enforce Profile denial")
+        checks["archive_pdf_cross_share_denial"] = "PASS"
+    return checks
 
 
 def validate_ledger(result: dict, *, content_id: str, marker: str) -> dict:
@@ -97,9 +112,25 @@ async def run(component: str, script: Path, expected: list[str], fixture: dict):
                 d = structured(await client.call_tool(
                     "archive_get_metadata",
                     {"share": denied_share, "relpath": relpath}))
+                pdf = None
+                denied_pdf = None
+                expected_pdf_marker = fixture.get("expected_pdf_text_marker")
+                if "archive_read_pdf_text" in expected:
+                    if not fixture.get("pdf_relpath") or not expected_pdf_marker:
+                        raise ValueError("PDF tool requires a known authorized PDF fixture")
+                    pdf = structured(await client.call_tool(
+                        "archive_read_pdf_text",
+                        {"share": share, "relpath": fixture["pdf_relpath"],
+                         "page_start": 1, "page_count": 1, "max_chars": 12000}))
+                    denied_pdf = structured(await client.call_tool(
+                        "archive_read_pdf_text",
+                        {"share": denied_share, "relpath": relpath,
+                         "page_start": 1, "page_count": 1, "max_chars": 12000}))
                 return validate_archive(
                     a, b, c, d, allowed_share=share,
-                    denied_share=denied_share, marker=marker)
+                    denied_share=denied_share, marker=marker,
+                    pdf=pdf, expected_pdf_marker=expected_pdf_marker,
+                    denied_pdf=denied_pdf)
             result = structured(await client.call_tool(
                 "ledger_get_content", {"content_id": fixture["content_id"]}))
             return validate_ledger(

@@ -50,9 +50,17 @@ def guard_fixture(company: dict, profile: str, fixture: dict, components: dict):
                 raise ValueError("Archive Profile lacks acceptance tool grants")
             required = {"allowed_share", "denied_share", "query",
                         "expected_filename_marker", "denied_relpath"}
+            if "archive_read_pdf_text" in grants["tools"]["include"]:
+                required |= {"pdf_relpath", "expected_pdf_text_marker"}
             if set(data) != required or any(
                     not isinstance(data[k], str) or not data[k].strip() for k in required):
                 raise ValueError("Archive synthetic fixture fields incomplete")
+            if "pdf_relpath" in required:
+                pdf_name = Path(data["pdf_relpath"]).name
+                if (not pdf_name.startswith("EAO-QA-") or not pdf_name.endswith(".pdf")
+                        or not data["expected_pdf_text_marker"].startswith("EAO-QA-")
+                        or data["expected_pdf_text_marker"] in data["pdf_relpath"]):
+                    raise ValueError("PDF acceptance requires a distinct synthetic text fixture")
             if (not data["expected_filename_marker"].startswith("EAO-QA-")
                     or data["expected_filename_marker"].casefold()
                     not in data["query"].casefold()):

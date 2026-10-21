@@ -7,7 +7,7 @@ from pypdf import PdfReader
 
 from file_resolver import FileResolveError, resolve_item_path
 
-MAX_FILE_BYTES = 25 * 1024 * 1024
+MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_PAGES_PER_CALL = 10
 MAX_CHARS_PER_CALL = 30_000
 
