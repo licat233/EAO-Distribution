@@ -108,6 +108,13 @@ def verify_hermes_profile(home: Path, profile: str,
     for name, expected in bindings.items():
         if actual.get(name) != expected:
             raise ValueError("Actual Hermes MCP tools, commands or env disagree with Company Pack")
+    # Prevent a "metadata works, employee PDF times out" configuration regression.
+    # This is a visibility-only switch: tool grants remain independently checked above.
+    archive = bindings.get("enterprise-archive") or {}
+    if "archive_read_pdf_text" in archive.get("tools", {}).get("include", []):
+        search = ((config.get("tools") or {}).get("tool_search") or {})
+        if not isinstance(search, dict) or search.get("enabled") not in (False, "off"):
+            raise ValueError("Archive PDF employee Profile must disable deferred tool_search")
     return {name: list(setting["tools"]["include"]) for name, setting in bindings.items()}
 
 

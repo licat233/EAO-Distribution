@@ -324,6 +324,20 @@ Archive PDF acceptance remains pending until the real employee route passes.
 Ubuntu uses ordinary service-user/read-only mount permissions; the macOS
 launchd/TCC fallback never activates on Linux.
 
+**Avoid repeating the Sunylive PDF timeout:** the Distribution Hermes
+employee installer automatically switches to eager tool visibility
+(\`tools.tool_search.enabled: false\`) **only** for Profiles explicitly
+allowed to call \`archive_read_pdf_text\`. This removes \`tool_search\` /
+\`tool_describe\` model round trips without changing MCP access grants or NAS
+permissions. For the synthetic PDF employee gate, the script now uses
+streamed authenticated responses, requires \`[DONE]\` plus the undisclosed
+PDF content marker, and reports first-content / total latency with a
+finite 180-second ceiling. It does **not** claim a fast UX merely because
+the response eventually succeeds. More up-front tool schemas can increase
+per-call tokens, so compare real usage before applying this policy to
+other capabilities. See \`distribution/INSTALL.md\` for Sunylive's
+6→3-model-call incident, acceptance and rollback boundaries.
+
 For File Delivery, an authorized synthetic employee must first actually create
 an attachment in a saved Open WebUI chat. Record chat ID, assistant message ID,
 file ID and the exact staged `nas:v1:...` file ref. Then run

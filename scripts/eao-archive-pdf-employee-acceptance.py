@@ -13,6 +13,7 @@ import os
 import re
 import stat
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -74,28 +75,66 @@ def check(*, origin: str, profile: str, bearer: str, fixture: dict) -> dict:
         f"share={share}; relpath={rel}; page_start=1; page_count=1."
     )
     assert fixture["expected_pdf_text_marker"] not in question
-    payload = {"model": profile, "stream": False,
+    # Sunylive's accepted employee PDF read needed 114.9 s; a 90 s non-streaming
+    # qualification previously could wrongly reject a successful background turn.
+    # Keep a finite 180 s deadline and record latency, not just a successful HTTP.
+    deadline_seconds = 180
+    payload = {"model": profile, "stream": True,
                "messages": [{"role": "user", "content": question}]}
     req = urllib.request.Request(
         endpoint(origin, profile),
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Authorization": "Bearer " + bearer,
-                 "Content-Type": "application/json", "Accept": "application/json"},
+                 "Content-Type": "application/json", "Accept": "text/event-stream"},
         method="POST")
+    began = time.monotonic()
+    pieces: list[str] = []
+    first_content_seconds = None
+    completed = False
     try:
-        with urllib.request.urlopen(req, timeout=90) as resp:
+        with urllib.request.urlopen(req, timeout=deadline_seconds) as resp:
             if resp.status != 200:
                 raise ValueError("Real Profile route did not return HTTP 200")
-            data = json.load(resp)
+            for raw in resp:
+                elapsed = time.monotonic() - began
+                if elapsed > deadline_seconds:
+                    raise ValueError("Employee PDF response exceeded the bounded deadline")
+                if not raw.startswith(b"data:"):
+                    continue
+                event = raw[5:].strip()
+                if event == b"[DONE]":
+                    completed = True
+                    break
+                try:
+                    data = json.loads(event)
+                except (UnicodeError, json.JSONDecodeError):
+                    raise ValueError("Malformed streamed employee response") from None
+                if "error" in data:
+                    raise ValueError("Employee stream reported a provider error")
+                for choice in data.get("choices", []):
+                    part = (choice.get("delta") or {}).get("content")
+                    if isinstance(part, str) and part:
+                        if first_content_seconds is None:
+                            first_content_seconds = round(elapsed, 1)
+                        pieces.append(part)
+                        if sum(map(len, pieces)) > 50000:
+                            raise ValueError("Unexpectedly large employee PDF response")
     except urllib.error.HTTPError as exc:
         raise ValueError("Real Profile route returned HTTP " + str(exc.code)) from None
-    message = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
-    if not isinstance(message, str) or fixture["expected_pdf_text_marker"] not in message:
+    if not completed:
+        raise ValueError("Employee PDF response stream did not finish")
+    message = "".join(pieces)
+    if fixture["expected_pdf_text_marker"] not in message:
         raise ValueError("Real employee Assistant did not return the exact fixture PDF text marker")
+    duration = round(time.monotonic() - began, 1)
     return {"status": "EMPLOYEE_ARCHIVE_PDF_TEXT_E2E_PASS",
             "profile": profile, "gateway_route": "PROFILE_SCOPED",
             "source": "SYNTHETIC_PDF_FIRST_PAGE",
-            "archive_content_visible": True}
+            "archive_content_visible": True,
+            "stream_completed": True,
+            "elapsed_seconds": duration,
+            "first_content_seconds": first_content_seconds,
+            "latency_warning": duration > 60}
 
 
 def main() -> None:
