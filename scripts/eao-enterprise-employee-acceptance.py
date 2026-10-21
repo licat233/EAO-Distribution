@@ -50,9 +50,17 @@ def guard_fixture(company: dict, profile: str, fixture: dict, components: dict):
                 raise ValueError("Archive Profile lacks acceptance tool grants")
             required = {"allowed_share", "denied_share", "query",
                         "expected_filename_marker", "denied_relpath"}
+            if "archive_read_pdf_text" in grants["tools"]["include"]:
+                required |= {"pdf_relpath", "expected_pdf_text_marker"}
             if set(data) != required or any(
                     not isinstance(data[k], str) or not data[k].strip() for k in required):
                 raise ValueError("Archive synthetic fixture fields incomplete")
+            if "pdf_relpath" in required:
+                pdf_name = Path(data["pdf_relpath"]).name
+                if (not pdf_name.startswith("EAO-QA-") or not pdf_name.endswith(".pdf")
+                        or not data["expected_pdf_text_marker"].startswith("EAO-QA-")
+                        or data["expected_pdf_text_marker"] in data["pdf_relpath"]):
+                    raise ValueError("PDF acceptance requires a distinct synthetic text fixture")
             if (not data["expected_filename_marker"].startswith("EAO-QA-")
                     or data["expected_filename_marker"].casefold()
                     not in data["query"].casefold()):
@@ -100,6 +108,13 @@ def verify_hermes_profile(home: Path, profile: str,
     for name, expected in bindings.items():
         if actual.get(name) != expected:
             raise ValueError("Actual Hermes MCP tools, commands or env disagree with Company Pack")
+    # Prevent a "metadata works, employee PDF times out" configuration regression.
+    # This is a visibility-only switch: tool grants remain independently checked above.
+    archive = bindings.get("enterprise-archive") or {}
+    if "archive_read_pdf_text" in archive.get("tools", {}).get("include", []):
+        search = ((config.get("tools") or {}).get("tool_search") or {})
+        if not isinstance(search, dict) or search.get("enabled") not in (False, "off"):
+            raise ValueError("Archive PDF employee Profile must disable deferred tool_search")
     return {name: list(setting["tools"]["include"]) for name, setting in bindings.items()}
 
 

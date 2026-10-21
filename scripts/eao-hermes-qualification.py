@@ -147,6 +147,19 @@ def safe_config(path: Path, model: str, provider: str, *, mcp_python: Path | Non
             cfg["platform_toolsets"]["api_server"].append("mcp-" + name)
     elif extra_mcp:
         raise ValueError("Optional MCPs require scoped WeKnora Profile baseline")
+    # For employee Profiles authorized to read Archive PDF bodies, expose the
+    # *already-granted* tool schemas eagerly. Avoid a model round trip for each
+    # tool_search/tool_describe operation. No tools or shares are newly granted.
+    # Other employees and the control/default Profile retain Hermes defaults.
+    archive_grant = ((extra_mcp or {}).get("enterprise-archive") or {}).get("tools", {}).get("include", [])
+    if "archive_read_pdf_text" in archive_grant:
+        tools = cfg.setdefault("tools", {})
+        if not isinstance(tools, dict):
+            raise ValueError("Hermes tools configuration must be a mapping")
+        search = tools.setdefault("tool_search", {})
+        if not isinstance(search, dict):
+            raise ValueError("Hermes tool_search configuration must be a mapping")
+        search["enabled"] = False
     # Only the trusted Profile API is exposed to Open WebUI.
     # Do not automatically grant terminal, coding or unapproved MCP tools.
     tmp = path.with_name(path.name + ".eaio-tmp")

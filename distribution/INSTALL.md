@@ -297,6 +297,75 @@ Logical acceptance layers:
 
 Do not test disabled capabilities merely for completeness. Do not skip acceptance for an enabled capability.
 
+### Enabled Enterprise Archive: PDF body-read gate
+
+When the Company Pack grants `archive_read_pdf_text` to an employee Profile,
+acceptance MUST include **both** a native MCP first-page read and a real
+authenticated employee Hermes route read using the synthetic
+`EAO-QA-*.pdf` fixture. A Catalog directory listing, successful metadata
+lookup, HTTP 200 from `/v1/models`, or a foreground terminal read is
+**not** sufficient. The expected first-page marker must be held outside
+the model prompt; the live Assistant must return it from the PDF.
+
+Use `scripts/eao-enterprise-employee-acceptance.py` for Archive direct
+stdio read plus cross-share denial, then
+`scripts/eao-archive-pdf-employee-acceptance.py` for real
+`/p/<profile>/v1/chat/completions` tool-driven reading. Archive is
+`BLOCKED` until both pass; never declare the full EAO deployment accepted
+with Archive enabled and its PDF tool untested.
+
+Shipping `pdf_read_helper.py` alongside `mcp_server.py` and
+`document_reader.py` is mandatory: on macOS its one-shot launchd
+session reader solves TCC-related `PERMISSION_DENIED` after independent
+Profile/Catalog/file-ref re-authorization. Linux does not use this fallback:
+correct the actual read-only NAS mounts and service user permissions.
+A `FILE_TOO_LARGE` on a 25–50 MiB authorized PDF suggests an old
+Archive MCP process. Reload only its employee Profile MCP and retry.
+Do not broaden Profile shares, grant generic NAS traversal, change NAS ACLs
+to hide the error, or run whole-NAS re-scans for a single read failure.
+See the main EAO source `infrastructure/enterprise-archive/PROVISIONING.md`
+for the ARMOR incident and macOS-specific diagnostic ladder.
+
+### Archive PDF tool-discovery latency: installer and acceptance gate
+
+**Incident evidence (Sunylive Ubuntu, 2026-10-21):** the Archive MCP read
+completed in 0.04–0.07 seconds, but an employee's model initially took
+**six** API calls: initial Skill reads, deferred \`tool_search\`,
+\`tool_describe\`, Archive search, PDF read, and final answer. A 150-second
+non-streaming client timed out despite the background turn eventually
+completing. On the authorized General employee Profile only, setting
+\`tools.tool_search.enabled: false\` made the already-granted Archive MCP
+tool schema directly available to the model. An authenticated streamed
+first-page read then required **three** model calls, completed in
+**114.9 seconds**, and matched a secret-held source text marker.
+
+**Distribution install behavior:** \`scripts/eao-hermes-qualification.py\`
+sets \`tools.tool_search.enabled: false\` on a newly provisioned *employee*
+Profile **only if** its authorized Archive MCP grants
+\`archive_read_pdf_text\`. Other employee Profiles, the default/control
+Profile, and maintainers retain their normal tool disclosure behavior.
+Never disable Profile permission checks or widen \`platform_toolsets\`,
+NAS shares, MCP allowlists, file refs, or model credentials to reduce tool
+latency. \`scripts/eao-enterprise-employee-acceptance.py\` rejects a
+PDF-authorized employee Profile missing this setting.
+
+**Employee acceptance:** use the synthetic-only
+\`scripts/eao-archive-pdf-employee-acceptance.py\` streamed real Profile API
+gate. It has a bounded 180-second deadline, requires a completed stream
+and the first-page content marker **not disclosed in the question**, and
+reports first-content and total elapsed seconds. The earlier 90-second
+non-streaming test could have misclassified the Sunylive 114.9-second success.
+A correct HTTP 200 without grounded content or stream completion is not PASS.
+If the service already runs, reconfigure only the affected employee Profile
+and use supported Profile-scoped hot reload, not a host reboot.
+
+**Tradeoff:** eager tools increase each model request's function-schema
+tokens. Fewer sequential model calls do **not** prove lower token cost,
+a universal speedup, or a sub-30-second user experience. Track actual
+duration and usage on new installations. 114.9 seconds was a successful
+Sunylive functional E2E, **not** a satisfactory latency target or a
+qualification of this new Distribution release.
+
 ## Runtime State responsibility
 
 After successful materialization and acceptance, the deployment must write/update Runtime State conforming to `runtime-state.schema.yaml`.

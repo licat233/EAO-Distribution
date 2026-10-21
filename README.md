@@ -276,7 +276,9 @@ owner-only external fixture JSON uses this shape (omit unselected components):
         "denied_share": "Synthetic-Finance",
         "query": "EAO-QA-CASE1",
         "expected_filename_marker": "EAO-QA-CASE1",
-        "denied_relpath": "synthetic-no-access.pdf"
+        "denied_relpath": "synthetic-no-access.pdf",
+        "pdf_relpath": "fixtures/EAO-QA-PDF-CASE1.pdf",
+        "expected_pdf_text_marker": "EAO-QA-PAGE-CONTENT-CASE1"
       },
       "ledger": {
         "content_id": "EAO-QA-CONTENT-CASE1",
@@ -293,6 +295,48 @@ Python environments. It requires synthetic allowed-file/record results and
 cross-share Archive search+metadata denial. Output is PASS labels only, never
 company file/record bodies. This confirms native services and configured
 Hermes employee grants; actual LLM-driven tool calls are separately unaccepted.
+
+**Archive PDF must be read, not merely found.** When a Profile grants
+`archive_read_pdf_text`, its synthetic fixture must include both a real
+authorized `pdf_relpath` (basename `EAO-QA-*.pdf`) and a **different**
+`expected_pdf_text_marker` embedded in its first page. The native MCP
+qualification now fails if it returns `FILE_TOO_LARGE`, `PERMISSION_DENIED`,
+a catalog-only result, or incorrect first-page text. Never put the expected
+page marker in the Assistant prompt.
+
+After the Profile actually runs under Hermes, perform the separate
+employee-route verification with its **own Profile bearer key** in a protected,
+mode-0600 plain-text file outside the checkout (no control-plane key):
+
+```bash
+python3 scripts/eao-archive-pdf-employee-acceptance.py \
+  --qualification --apply --profile general \
+  --gateway-origin http://127.0.0.1:8642 \
+  --profile-key-file /etc/eao/credentials/general-api-key \
+  --fixture /etc/eao/credentials/enterprise-qa-fixture.json
+```
+
+This makes one authenticated `/p/general/v1/chat/completions` call asking
+the Assistant to read the synthetic page via Enterprise Archive. It requires
+the **actual** returned text to contain the independently held page marker,
+or reports BLOCKED. Plan-only (omit `--apply`) sends no request. L4/L5
+Archive PDF acceptance remains pending until the real employee route passes.
+Ubuntu uses ordinary service-user/read-only mount permissions; the macOS
+launchd/TCC fallback never activates on Linux.
+
+**Avoid repeating the Sunylive PDF timeout:** the Distribution Hermes
+employee installer automatically switches to eager tool visibility
+(\`tools.tool_search.enabled: false\`) **only** for Profiles explicitly
+allowed to call \`archive_read_pdf_text\`. This removes \`tool_search\` /
+\`tool_describe\` model round trips without changing MCP access grants or NAS
+permissions. For the synthetic PDF employee gate, the script now uses
+streamed authenticated responses, requires \`[DONE]\` plus the undisclosed
+PDF content marker, and reports first-content / total latency with a
+finite 180-second ceiling. It does **not** claim a fast UX merely because
+the response eventually succeeds. More up-front tool schemas can increase
+per-call tokens, so compare real usage before applying this policy to
+other capabilities. See \`distribution/INSTALL.md\` for Sunylive's
+6→3-model-call incident, acceptance and rollback boundaries.
 
 For File Delivery, an authorized synthetic employee must first actually create
 an attachment in a saved Open WebUI chat. Record chat ID, assistant message ID,

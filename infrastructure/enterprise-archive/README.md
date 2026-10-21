@@ -10,6 +10,7 @@ It does not replace the NAS, WeKnora, or Ledger.
 - `file_ref.py` — versioned NAS `file_ref` creation/parsing without absolute host paths.
 - `file_resolver.py` — backend-only Profile re-authorization plus live NAS containment/symlink/file verification for delivery-capable consumers.
   It also owns 15-minute host-side delivery staging and staged-file re-authorization; staged metadata never exposes a NAS or cache path.
+- `pdf_read_helper.py` — macOS-only PDF EPERM fallback using ephemeral `launchctl` session execution; it independently re-authorizes Profile + `file_ref` and preserves all reader limits. Linux keeps ordinary permission failure semantics.
 - `delivery_stage_helper.py` — macOS one-shot launchd staging helper. It accepts only Profile + `file_ref`, re-authorizes both against the same Catalog, and exists to cross the Network Volumes/TCC attribution boundary without creating a persistent service.
 - `reconcile.sh` — operator-side full reconciliation wrapper with fail-closed mount checks.
 - `mcp_server.py` — bounded employee MCP surface.

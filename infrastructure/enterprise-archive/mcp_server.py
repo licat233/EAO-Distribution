@@ -15,7 +15,8 @@ from typing import Any
 from mcp.server import MCPServer
 
 from catalog import allowed_shares, get_metadata, list_directory, load_config, refresh_path, search
-from document_reader import DocumentReadError, read_pdf_text
+from document_reader import DocumentReadError
+from pdf_read_helper import read_pdf_in_session
 from file_resolver import FileResolveError, stage_file_ref_for_delivery
 
 MCP_NAME = "eao-enterprise-archive"
@@ -321,7 +322,7 @@ def archive_read_pdf_text(
             )
         if item is None:
             return {"status": "NOT_FOUND"}
-        return read_pdf_text(
+        return read_pdf_in_session(
             config,
             item,
             page_start=page_start,
