@@ -76,7 +76,7 @@ def candidate_check():
 
 def pin_weknora(target: Path, credentials_file: Path, *,
                 authorized_resume: bool = False) -> None:
-    commit = "3e22822c1d2397be730c458c7539d0eb8c113a24"
+    commit = "f17ee8a8da901bd658a4cb25f40b5fd41adbfdd7"
     if target.exists():
         if not authorized_resume or target.is_symlink():
             raise ValueError("Refusing to replace existing WeKnora checkout")
@@ -168,8 +168,8 @@ def main():
     args = parser.parse_args()
     candidate_check()
     if args.plan:
-        print("PLAN: Ubuntu 26.04 amd64; WeKnora v0.8.3 official images;"
-              " Open WebUI v0.12.3 pinned EAO overlay; Hermes/RBAC/RAG remain separate.")
+        print("PLAN: Ubuntu 26.04 amd64; WeKnora v0.9.0 official images;"
+              " Open WebUI v0.13.0 pinned EAO overlay; Hermes/RBAC/RAG remain separate.")
         print("PRODUCTION_READY=false")
         return
     if not args.qualification:
@@ -213,8 +213,8 @@ def main():
     webui_port = webui_variables.get("EAIO_WEBUI_PORT", "3000")
     if not webui_port.isdigit() or not 1 <= int(webui_port) <= 65535:
         raise ValueError("EAIO_WEBUI_PORT must be a valid local port")
-    if variables["WEKNORA_VERSION"] != "v0.8.3":
-        raise ValueError("WeKnora version must be pinned at v0.8.3")
+    if variables["WEKNORA_VERSION"] != "v0.9.0":
+        raise ValueError("WeKnora version must be pinned at v0.9.0")
     for key in ("FRONTEND_PORT", "APP_PORT"):
         if not variables[key].startswith("127.0.0.1:"):
             raise ValueError("WeKnora ports must be loopback-only: " + key)

@@ -241,3 +241,32 @@ versions:
         contains:
           - "hostname == 'host.docker.internal'"
           - "headers['Host'] = f'localhost:"
+
+
+  v0.13.0:
+    status: accepted
+    dockerfile: Dockerfile.v0.13.0
+    required_patches:
+      - patches/openwebui-v0.13.0.py
+      - patches/openwebui-v0.13.0-service-unavailable.py
+      - patches/install-eao-frontend-version-gate-v0.13.0.py
+    required_tests:
+      - test_frontend_version_gate.py
+      - test_eao_file_delivery_filter.py
+      - test_eao_assistant_progress_filter.py
+    image_assertions:
+      - id: eao-brand-and-version-gate
+        path: /app/build/index.html
+        contains:
+          - "<title>Enterprise AI Office</title>"
+          - "EAO_FRONTEND_VERSION_GATE_START"
+          - "eao-frontend-update-notice"
+      - id: eao-pwa-name
+        path: /app/backend/open_webui/main.py
+        contains:
+          - "'short_name': 'EAO'"
+      - id: eao-status-and-delivery
+        path: /app/backend/open_webui/utils/middleware.py
+        contains:
+          - "statusHistory"
+          - "EAO_FILE_DELIVERY:nas:v1:"

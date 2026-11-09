@@ -28,7 +28,7 @@ from eao_enterprise_data_runtime import runtime_mcp_servers
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "distribution/releases/2.0.0-ubuntu-26.04.yaml"
 INDEX = ROOT / "EAO-DISTRIBUTION.json"
-COMMIT = "71d34bad1045610252eda02ee79549436896e784"
+COMMIT = "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19"
 
 
 def protected_file(path: Path) -> dict[str, str]:

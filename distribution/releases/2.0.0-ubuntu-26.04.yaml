@@ -38,27 +38,27 @@ host_contract:
 
 components:
   hermes:
-    version: "0.21.7"
-    tag: "v0.21.7"
-    commit: "71d34bad1045610252eda02ee79549436896e784"
+    version: "0.23.0"
+    tag: "v0.23.0"
+    commit: "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19"
     source: "https://github.com/NousResearch/hermes-agent.git"
     acquisition: official-installer-at-exact-commit
   weknora:
-    version: "v0.8.3"
-    tag: "v0.8.3"
-    commit: "3e22822c1d2397be730c458c7539d0eb8c113a24"
-    artifact: "wechatopenai/weknora-app:v0.8.3"
+    version: "v0.9.0"
+    tag: "v0.9.0"
+    commit: "f17ee8a8da901bd658a4cb25f40b5fd41adbfdd7"
+    artifact: "wechatopenai/weknora-app:v0.9.0"
     source: "https://github.com/Tencent/WeKnora.git"
     acquisition: git-clone-checkout-exact-commit
   open_webui:
-    version: "v0.12.3"
-    tag: "v0.12.3"
-    commit: "91ea4e3421d1d8069f13d4a463fcb5986d94ea60"
-    artifact: "ghcr.io/open-webui/open-webui:v0.12.3"
+    version: "v0.13.0"
+    tag: "v0.13.0"
+    commit: "c38885a1a737da4968f157092f304f3b5481d0bf"
+    artifact: "ghcr.io/open-webui/open-webui:v0.13.0"
     source: "https://github.com/open-webui/open-webui.git"
     acquisition: exact-base-image-via-ubuntu-core-compose
     adapter: infrastructure/open-webui/docker-compose.ubuntu-core.yml
-    dockerfile: infrastructure/open-webui/Dockerfile.v0.12.3
+    dockerfile: infrastructure/open-webui/Dockerfile.v0.13.0
   ledger:
     version: "1.1.0"
     artifact: "eao-ledger-mcp:1.1.0"
@@ -86,7 +86,7 @@ compatibility:
   status: qualification-required
   notes:
     - "Ubuntu Server 26.04.1 amd64 is a new host qualification target, not certified support."
-    - "Hermes 0.21.7 is frozen from the repository reference baseline, not inferred from newer ARMOR production observations."
+    - "Hermes v0.23.0 is observed on ARMOR and Sunylive EAO on 2026-11-09; Ubuntu clean-host qualification remains pending."
     - "Open WebUI Linux Core adapter intentionally excludes ARMOR Archive mounts and local ASR."
     - "OpenCodex is optional; if selected, verify Linux archive, systemd, authorized model credentials and request path."
     - "All Docker bridge, UFW/DOCKER-USER, volume, native service restart, and E2E knowledge paths require on-host evidence."

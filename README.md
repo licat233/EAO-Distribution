@@ -16,7 +16,7 @@ mode-0600 local files outside this Git checkout:
 - `open-webui.env`: `EAIO_EMPLOYEE_URL`, `OPEN_WEBUI_SECRET_KEY`,
   `OPEN_WEBUI_ADMIN_EMAIL`, `OPEN_WEBUI_ADMIN_PASSWORD` and optional bind IP.
 - `weknora.env`: `DB_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`,
-  `SYSTEM_AES_KEY`, `WEKNORA_VERSION=v0.8.3`,
+  `SYSTEM_AES_KEY`, `WEKNORA_VERSION=v0.9.0`,
   `FRONTEND_PORT=127.0.0.1:8088`, `APP_PORT=127.0.0.1:18081`.
 
 For the installer plan: `bash install.sh --plan`.

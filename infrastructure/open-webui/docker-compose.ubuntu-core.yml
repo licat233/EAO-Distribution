@@ -8,8 +8,8 @@ services:
   open-webui:
     build:
       context: .
-      dockerfile: Dockerfile.v0.12.3
-    image: ${EAIO_OPENWEBUI_IMAGE:-eaio/open-webui:v0.12.3-branding}
+      dockerfile: Dockerfile.v0.13.0
+    image: ${EAIO_OPENWEBUI_IMAGE:-eaio/open-webui:v0.13.0-branding}
     container_name: ${EAIO_OPENWEBUI_CONTAINER:-eaio-open-webui}
     ports:
       # Loopback by default. For explicitly approved LAN-only access set the
