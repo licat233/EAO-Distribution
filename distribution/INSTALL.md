@@ -147,8 +147,8 @@ Before installation:
 
 - the NAS shares and mount points already exist;
 - `capabilities.remote_access.enabled: true`;
-- `remote_access.method` is `cloudflare-tunnel` or `ssh-reverse-tunnel`;
-- `remote_access.employee_surfaces` includes `private-drive`;
+- `capabilities.remote_access.method` is `cloudflare-tunnel` or `ssh-reverse-tunnel`;
+- `capabilities.remote_access.employee_surfaces` includes `private-drive`;
 - the selected existing Tunnel or VPS/Caddy route is already operational;
 - `inventory_root` accounts for every top-level NAS share directory through explicit sources or `excluded_paths`;
 - the non-root runtime UID/GID and supplementary NAS group IDs are explicit;

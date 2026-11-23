@@ -236,7 +236,6 @@ capabilities:
       service_user: null
       service_name: eao-private-drive-tunnel.service
 
-
   private_drive:
     enabled: false
     runtime: docker
