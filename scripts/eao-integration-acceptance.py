@@ -196,7 +196,7 @@ def main():
         raise ValueError("Enterprise Data capability selection requires explicit --enterprise-data")
     profiles = validate_company_pack(company, ROOT,
         allowed_enabled=frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
-        if args.enterprise_data else frozenset())
+        if args.enterprise_data else frozenset({"private_drive"}))
     selected = next((p for p in profiles if p["id"] == args.profile), None)
     if selected is None:
         raise ValueError("Requested Profile not declared")

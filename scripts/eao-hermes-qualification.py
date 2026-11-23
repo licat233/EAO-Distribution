@@ -228,7 +228,7 @@ def main() -> None:
     profiles = validate_company_pack(
         company, ROOT,
         allowed_enabled=frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
-        if args.enterprise_data else frozenset())
+        if args.enterprise_data else frozenset({"private_drive"}))
     secrets_dir = args.secrets_dir.resolve(strict=True)
     settings = merge_optional_settings(
         protected_file(secrets_dir / "hermes.env"), secrets_dir,

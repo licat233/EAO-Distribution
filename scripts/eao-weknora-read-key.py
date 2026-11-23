@@ -126,7 +126,7 @@ def main():
         raise ValueError("Enterprise Data capability selection requires explicit --enterprise-data")
     profiles = validate_company_pack(company, root,
         allowed_enabled=frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
-        if args.enterprise_data else frozenset())
+        if args.enterprise_data else frozenset({"private_drive"}))
     company_id = mod.required(company.get("company", {}).get("id"), "Company ID")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,60}", company_id):
         raise ValueError("Company ID is not safe for key naming")
