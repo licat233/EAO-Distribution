@@ -57,7 +57,7 @@ Set `run_as.uid`, `run_as.gid`, and `run_as.supplementary_gids` explicitly to th
 
 For Docker, the container does **not** inherit the host user's supplementary groups automatically. List every numeric NAS ACL group GID required for the configured shares in `supplementary_gids`. The same identity and groups are used by the native systemd runtime.
 
-FileBrowser uses one dedicated OS service identity for all configured sources; it does not impersonate each web user's SMB/Samba identity. Department separation is enforced by FileBrowser's explicit source-scope matrix, which must mirror the company's approved NAS access matrix. The OS service identity must be able to reach all configured sources, but it is never reused as a NAS administrator or AI archive account.
+FileBrowser uses one dedicated OS service identity for all configured sources; it does not impersonate each web user's SMB/Samba identity. Department separation is enforced by FileBrowser's explicit source-scope matrix, which must mirror the company's approved NAS access matrix. The OS service identity must be able to reach all configured sources. If Enterprise Archive is enabled, populate `reserved_runtime_ids.uids` and `reserved_runtime_ids.gids` with the actual numeric UID and group GIDs of its service identity; the adapter requires at least one reserved ID and rejects any overlap. These values are host-specific and must not be copied from another company. Empty lists are acceptable when Enterprise Archive is disabled.
 
 The adapter checks read/write access using that exact UID/GID/group set before deployment. If access is missing, it stops and asks for the NAS ACL/group mapping to be corrected. It will not run `chmod`, `chown`, `setfacl`, or rewrite OMV/Samba configuration.
 

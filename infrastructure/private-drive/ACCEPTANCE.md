@@ -19,6 +19,7 @@ Run this suite only when `capabilities.private_drive.enabled: true`. It is a cap
 
 - [ ] FileBrowser runs as an explicit non-root UID/GID with every required supplementary NAS ACL group GID; no implicit `1000:1000` fallback exists.
 - [ ] The exact runtime identity has the required NAS filesystem access without installer-driven `chmod`, `chown`, `setfacl`, or OMV/Samba edits.
+- [ ] If Enterprise Archive is enabled, `reserved_runtime_ids` contains its numeric service UID and/or reader group GIDs, and the Private Drive runtime identity does not overlap them.
 - [ ] The protected secrets file is root-owned, mode `0600`, outside Git, and contains current passwords of at least 12 characters.
 - [ ] The `admin` account authenticates and has an explicit scope for every declared source.
 - [ ] Every department has one intended FileBrowser account; no accidental per-employee account fan-out occurs.
