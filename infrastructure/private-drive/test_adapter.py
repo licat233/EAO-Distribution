@@ -121,6 +121,7 @@ class PrivateDriveAdapterTests(unittest.TestCase):
         self.assertEqual(plan["component"], "eao-private-drive")
         self.assertEqual(plan["listen"], "127.0.0.1:18080")
         self.assertEqual(plan["inventory_root"], self.cfg["inventory_root"])
+        self.assertEqual(plan["reserved_runtime_ids"], self.cfg["reserved_runtime_ids"])
         self.assertEqual(plan["department_accounts"][0]["username"], "sales")
         self.assertFalse(plan["nas_mutation"])
         self.assertFalse(plan["employee_vpn_client"])

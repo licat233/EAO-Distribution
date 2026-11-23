@@ -1855,6 +1855,7 @@ def deployment_state(cfg: dict[str, Any], result: dict[str, Any]) -> None:
         "access_method": cfg["access"]["method"],
         "access_integration": access_integration,
         "inventory_root": cfg["inventory_root"],
+        "reserved_runtime_ids": cfg["reserved_runtime_ids"],
         "sources": [
             {"id": s["id"], "name": s["name"], "host_path": s["host_path"],
              "mount_guard": s["mount_guard"], "read_only": s["read_only"],
@@ -1894,6 +1895,7 @@ def plan(cfg: dict[str, Any]) -> dict[str, Any]:
         "runtime_dir": str(cfg["runtime_dir"]),
         "data_dir": str(cfg["data_dir"]),
         "inventory_root": cfg["inventory_root"],
+        "reserved_runtime_ids": cfg["reserved_runtime_ids"],
         "sources": cfg["sources"],
         "excluded_paths": cfg["excluded_paths"],
         "administrator_sources": [scope["name"] for scope in admin_scope_payload(cfg)["scopes"]],
