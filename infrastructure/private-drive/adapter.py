@@ -324,7 +324,9 @@ def normalize_config(company: dict[str, Any]) -> dict[str, Any]:
     if uid < 1 or gid < 1 or any(x < 1 for x in groups):
         raise DriveError("run_as uid/gid/supplementary_gids must be positive integers")
 
-    reserved_raw = cap.get("reserved_runtime_ids") or {}
+    reserved_raw = cap.get("reserved_runtime_ids", {})
+    if reserved_raw is None:
+        reserved_raw = {}
     if not isinstance(reserved_raw, dict):
         raise DriveError("private_drive.reserved_runtime_ids must be a YAML mapping")
     reserved_uids_raw = reserved_raw.get("uids", [])
@@ -658,8 +660,8 @@ def check_user_read_access(path: Path, username: str) -> None:
 def check_reserved_runtime_identity(cfg: dict[str, Any]) -> None:
     """Prevent Private Drive from reusing explicitly reserved host service IDs.
 
-    Numeric IDs are supplied by the adopting company. No ARMOR/Sunylive user or
-    group names are assumed by the generic Distribution.
+    Numeric IDs are supplied by the adopting company. No company-specific user or
+    group names are assumed by the Distribution.
     """
     if os.geteuid() != 0:
         return

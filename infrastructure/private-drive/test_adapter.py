@@ -316,6 +316,12 @@ class PrivateDriveAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(adapter.DriveError, "reserved host service identity groups"):
                 adapter.check_reserved_runtime_identity(cfg)
 
+    def test_reserved_runtime_ids_must_be_a_mapping(self):
+        company = company_config(self.root / "invalid-reserved-ids")
+        company["capabilities"]["private_drive"]["reserved_runtime_ids"] = []
+        with self.assertRaisesRegex(adapter.DriveError, "reserved_runtime_ids must be a YAML mapping"):
+            adapter.normalize_config(company)
+
     def test_enterprise_archive_requires_explicit_reserved_runtime_ids(self):
         company = company_config(self.root / "archive-reserved-identities")
         company["capabilities"]["enterprise_archive"] = {"enabled": True}
