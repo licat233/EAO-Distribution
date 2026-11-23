@@ -22,6 +22,9 @@ capabilities:
       uid: null # REQUIRED: actual non-root FileBrowser runtime UID
       gid: null # REQUIRED: actual primary GID
       supplementary_gids: [] # REQUIRED list; add every NAS ACL group GID needed by the service
+    reserved_runtime_ids:
+      uids: [] # Numeric UIDs of host services Private Drive must not reuse (required when Enterprise Archive is enabled)
+      gids: [] # Numeric GIDs of reserved archive/host service groups
     ui_locale: zh-cn
     allow_department_delete: false
     inventory_root: /srv/company-nas # parent containing all NAS share directories/mount points

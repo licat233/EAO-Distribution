@@ -7,7 +7,6 @@ the source of truth; this adapter never formats, moves, chmods, or chowns NAS da
 from __future__ import annotations
 
 import argparse
-import grp
 import hashlib
 import json
 import os
@@ -325,6 +324,27 @@ def normalize_config(company: dict[str, Any]) -> dict[str, Any]:
     if uid < 1 or gid < 1 or any(x < 1 for x in groups):
         raise DriveError("run_as uid/gid/supplementary_gids must be positive integers")
 
+    reserved_raw = cap.get("reserved_runtime_ids") or {}
+    if not isinstance(reserved_raw, dict):
+        raise DriveError("private_drive.reserved_runtime_ids must be a YAML mapping")
+    reserved_uids_raw = reserved_raw.get("uids", [])
+    reserved_gids_raw = reserved_raw.get("gids", [])
+    if (
+        not isinstance(reserved_uids_raw, list)
+        or not isinstance(reserved_gids_raw, list)
+        or any(isinstance(value, bool) or not isinstance(value, int) or value < 1
+               for value in reserved_uids_raw + reserved_gids_raw)
+    ):
+        raise DriveError("reserved_runtime_ids.uids/gids must be lists of positive numeric IDs")
+    reserved_uids = sorted(set(reserved_uids_raw))
+    reserved_gids = sorted(set(reserved_gids_raw))
+    archive_enabled = ((company.get("capabilities") or {}).get("enterprise_archive") or {}).get("enabled") is True
+    if archive_enabled and not (reserved_uids or reserved_gids):
+        raise DriveError(
+            "Enterprise Archive is enabled; declare its reserved runtime UID/GID values in "
+            "private_drive.reserved_runtime_ids before enabling Private Drive"
+        )
+
     sources_raw = cap.get("sources") or []
     if not isinstance(sources_raw, list) or not sources_raw:
         raise DriveError("At least one explicit NAS source list is required")
@@ -599,6 +619,7 @@ def normalize_config(company: dict[str, Any]) -> dict[str, Any]:
         "uid": uid,
         "gid": gid,
         "groups": groups,
+        "reserved_runtime_ids": {"uids": reserved_uids, "gids": reserved_gids},
         "sources": sources,
         "inventory_root": str(inventory_root),
         "excluded_paths": excluded_paths,
@@ -634,37 +655,27 @@ def check_user_read_access(path: Path, username: str) -> None:
         )
 
 
-def check_not_ai_archive_identity(cfg: dict[str, Any]) -> None:
-    """Do not reuse the NAS's read-only AI archive identity for employee writes.
+def check_reserved_runtime_identity(cfg: dict[str, Any]) -> None:
+    """Prevent Private Drive from reusing explicitly reserved host service IDs.
 
-    This check is independent from FileBrowser source scopes: the web process
-    accesses files using one Linux identity, not SMB per-employee credentials.
+    Numeric IDs are supplied by the adopting company. No ARMOR/Sunylive user or
+    group names are assumed by the generic Distribution.
     """
     if os.geteuid() != 0:
         return
-    try:
-        ai_user = pwd.getpwnam("eaoarchive")
-    except KeyError:
-        ai_user = None
-    if ai_user is not None and cfg["uid"] == ai_user.pw_uid:
+    reserved = cfg.get("reserved_runtime_ids") or {"uids": [], "gids": []}
+    reserved_uids = set(reserved.get("uids") or [])
+    reserved_gids = set(reserved.get("gids") or [])
+    if cfg["uid"] in reserved_uids:
         raise DriveError(
-            "Private Drive runtime identity must not be the eaoarchive AI read-only account"
+            "Private Drive runtime UID overlaps a reserved host service identity"
         )
-    try:
-        archive_gid = grp.getgrnam("eao-archive-readers").gr_gid
-    except KeyError:
-        return
     runtime_gids = {cfg["gid"], *cfg["groups"]}
-    try:
-        runtime_user = pwd.getpwuid(cfg["uid"])
-    except KeyError:
-        runtime_user = None
-    if runtime_user is not None:
-        runtime_gids.update(os.getgrouplist(runtime_user.pw_name, cfg["gid"]))
-    if archive_gid in runtime_gids:
+    overlap = runtime_gids.intersection(reserved_gids)
+    if overlap:
         raise DriveError(
-            "Private Drive runtime identity must not belong to the AI-only "
-            "eao-archive-readers group"
+            "Private Drive runtime groups overlap reserved host service identity groups: "
+            + ", ".join(str(gid) for gid in sorted(overlap))
         )
 
 
@@ -683,7 +694,7 @@ def preflight(cfg: dict[str, Any], *, root_required: bool) -> None:
     )
     if os.geteuid() == 0:
         previous_managed_usernames(cfg)
-        check_not_ai_archive_identity(cfg)
+        check_reserved_runtime_identity(cfg)
     if cfg["runtime"] == "docker":
         if not shutil.which("docker"):
             raise DriveError("Docker is required for runtime: docker")

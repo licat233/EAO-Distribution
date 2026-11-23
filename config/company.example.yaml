@@ -337,6 +337,9 @@ capabilities:
       uid: null # REQUIRED: actual non-root runtime UID; never assume 1000
       gid: null # REQUIRED: actual primary GID
       supplementary_gids: [] # REQUIRED list of NAS ACL group GIDs; use [] only if none are needed
+    reserved_runtime_ids:
+      uids: [] # Numeric UIDs of host services Private Drive must not reuse; required when Enterprise Archive is enabled
+      gids: [] # Numeric GIDs of reserved archive/host service groups
     ui_locale: null # defaults from company.primary_language
     allow_department_delete: false
     # Every top-level NAS directory under inventory_root must be covered by a source or explicit exclusion.

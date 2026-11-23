@@ -138,6 +138,7 @@ class PrivateDriveAdapterTests(unittest.TestCase):
         self.assertIn("supplementary_gids", policy["run_as"])
         self.assertEqual(policy["inventory_root"], "/srv/company-nas")
         self.assertIn("excluded_paths", policy)
+        self.assertEqual(policy["reserved_runtime_ids"], {"uids": [], "gids": []})
         expected = {
             "sales": {"Public", "Sales"},
             "procurement": {"Public", "Procurement"},
@@ -149,67 +150,6 @@ class PrivateDriveAdapterTests(unittest.TestCase):
         for account in policy["accounts"]:
             granted = {entry["source_id"].title() for entry in account["source_access"]}
             self.assertEqual(granted, expected[account["username"]])
-
-    def test_armor_omv_reference_seven_share_matrix(self):
-        """The ARMOR-specific template must exactly match the 2026-09-23 OMV guide."""
-        template = yaml.safe_load(
-            (ADAPTER_PATH.parent / "armor-omv-2026-09-23.example.yaml").read_text()
-        )
-        policy = template["capabilities"]["private_drive"]
-        names = ["Public", "Work", "Customers", "Procurement", "Finance", "Management", "Archive"]
-        expected_modes = {
-            "employees": {"Public": "ro", "Work": "rw", "Archive": "ro"},
-            "sales": {"Public": "ro", "Work": "rw", "Customers": "rw", "Archive": "ro"},
-            "procurement": {"Public": "ro", "Work": "rw", "Procurement": "rw", "Archive": "ro"},
-            "finance": {"Public": "ro", "Work": "rw", "Procurement": "ro", "Finance": "rw", "Archive": "ro"},
-            "management": {
-                "Public": "ro", "Work": "rw", "Customers": "rw",
-                "Procurement": "rw", "Finance": "rw", "Management": "rw",
-                "Archive": "ro",
-            },
-        }
-        self.assertEqual([source["name"] for source in policy["sources"]], names)
-        self.assertEqual([source["id"] for source in policy["sources"]], [n.lower() for n in names])
-        self.assertEqual({acc["username"] for acc in policy["accounts"]}, set(expected_modes))
-        self.assertNotIn("eaoarchive", [acc["username"] for acc in policy["accounts"]])
-        self.assertTrue(policy["allow_department_delete"])
-        for account in policy["accounts"]:
-            grant_map = {
-                names_by_id["source_id"]: names_by_id["permissions"]
-                for names_by_id in account["source_access"]
-            }
-            expected = expected_modes[account["username"]]
-            self.assertEqual(set(grant_map), {name.lower() for name in expected})
-            for share_name, mode in expected.items():
-                self.assertEqual(grant_map[share_name.lower()], {
-                    "view": True, "download": True,
-                    "modify": mode == "rw",
-                    "create": mode == "rw",
-                    "delete": mode == "rw",
-                })
-        company = company_config(self.root / "armor-matrix-qualification")
-        cap = company["capabilities"]["private_drive"]
-        nas_mount = Path(cap["sources"][0]["mount_guard"])
-        for source in policy["sources"]:
-            source["host_path"] = str(nas_mount / source["name"])
-            source["mount_guard"] = str(nas_mount)
-            Path(source["host_path"]).mkdir(exist_ok=True)
-        cap["sources"] = policy["sources"]
-        cap["accounts"] = policy["accounts"]
-        cap["allow_department_delete"] = True
-        cfg = adapter.normalize_config(company)
-        self.assertEqual(len(cfg["sources"]), 7)
-        self.assertEqual(len(cfg["accounts"]), 5)
-        self.assertEqual(len(adapter.compose_config(cfg)["services"]["eao-private-drive"]["volumes"]), 8)
-        for account in cfg["accounts"]:
-            expected = expected_modes[account["username"]]
-            scopes = adapter.account_payload(cfg, account)["scopes"]
-            self.assertEqual({scope["name"] for scope in scopes}, set(expected))
-            self.assertTrue(all(scope["scope"] == "/" for scope in scopes))
-        self.assertEqual(
-            [s["host_path"] for s in cfg["sources"] if s["name"] == "Work"],
-            [str(nas_mount.resolve() / "Work")],
-        )
 
     def test_unmapped_nas_directories_block_a_public_only_configuration(self):
         company = company_config(self.root / "incomplete-inventory")
@@ -362,23 +302,26 @@ class PrivateDriveAdapterTests(unittest.TestCase):
         remove.assert_called_once_with(self.cfg)
         run.assert_called_once_with(["systemctl", "restart", adapter.SERVICE_NAME], timeout=90)
 
-    def test_dedicated_cloud_drive_identity_cannot_reuse_eaoarchive(self):
-        from types import SimpleNamespace
-        cfg = dict(self.cfg, uid=1234)
-        with patch.object(adapter.os, "geteuid", return_value=0), \
-             patch.object(adapter.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1234)):
-            with self.assertRaisesRegex(adapter.DriveError, "eaoarchive AI read-only account"):
-                adapter.check_not_ai_archive_identity(cfg)
+    def test_reserved_runtime_uid_cannot_be_reused(self):
+        cfg = dict(self.cfg, uid=1234,
+                   reserved_runtime_ids={"uids": [1234], "gids": []})
+        with patch.object(adapter.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(adapter.DriveError, "reserved host service identity"):
+                adapter.check_reserved_runtime_identity(cfg)
 
-    def test_cloud_drive_identity_must_not_join_ai_archive_reader_group(self):
-        from types import SimpleNamespace
-        cfg = dict(self.cfg, uid=1234, gid=2000, groups=[4321])
-        with patch.object(adapter.os, "geteuid", return_value=0), \
-             patch.object(adapter.pwd, "getpwnam", side_effect=KeyError), \
-             patch.object(adapter.grp, "getgrnam", return_value=SimpleNamespace(gr_gid=4321)), \
-             patch.object(adapter.pwd, "getpwuid", side_effect=KeyError):
-            with self.assertRaisesRegex(adapter.DriveError, "eao-archive-readers group"):
-                adapter.check_not_ai_archive_identity(cfg)
+    def test_reserved_runtime_group_cannot_be_reused(self):
+        cfg = dict(self.cfg, gid=2000, groups=[4321],
+                   reserved_runtime_ids={"uids": [], "gids": [4321]})
+        with patch.object(adapter.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(adapter.DriveError, "reserved host service identity groups"):
+                adapter.check_reserved_runtime_identity(cfg)
+
+    def test_enterprise_archive_requires_explicit_reserved_runtime_ids(self):
+        company = company_config(self.root / "archive-reserved-identities")
+        company["capabilities"]["enterprise_archive"] = {"enabled": True}
+        company["capabilities"]["private_drive"]["reserved_runtime_ids"] = {"uids": [], "gids": []}
+        with self.assertRaisesRegex(adapter.DriveError, "Enterprise Archive is enabled"):
+            adapter.normalize_config(company)
 
     def test_nas_share_paths_must_not_overlap(self):
         company = company_config(self.root / "overlapping-shares")
