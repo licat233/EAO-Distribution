@@ -152,6 +152,7 @@ Before installation:
 - the selected existing Tunnel or VPS/Caddy route is already operational;
 - `inventory_root` accounts for every top-level NAS share directory through explicit sources or `excluded_paths`;
 - the non-root runtime UID/GID and supplementary NAS group IDs are explicit;
+- if Enterprise Archive is enabled, its numeric service UID/GID values are listed in `private_drive.reserved_runtime_ids`;
 - every department account has an exact source permission matrix.
 
 Use the component-specific lifecycle after the NAS and remote-access layer are ready:

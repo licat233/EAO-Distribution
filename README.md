@@ -432,7 +432,7 @@ Private Drive is an optional FileBrowser Quantum component for normal employee b
 
 It is enabled only through `capabilities.private_drive.enabled: true`; the existing `capabilities.remote_access` layer must also be enabled and include `private-drive` in `employee_surfaces`. It reuses an existing Cloudflare Tunnel or pre-provisioned SSH reverse tunnel rather than creating another remote-access product.
 
-The component requires a complete `inventory_root` mapping, explicit non-root UID/GID and supplementary NAS group IDs, an explicit administrator scope for every source, and live allowed/denied source probes for every department account. It does not create NAS shares, rewrite OMV/Samba ACLs, or move NAS data. See `infrastructure/private-drive/README.md`, `PROVISIONING.md` and `ACCEPTANCE.md`.
+The component requires a complete `inventory_root` mapping, explicit non-root UID/GID and supplementary NAS group IDs, reserved numeric Archive service IDs when Enterprise Archive is enabled, an explicit administrator scope for every source, and live allowed/denied source probes for every department account. It does not create NAS shares, rewrite OMV/Samba ACLs, or move NAS data. See `infrastructure/private-drive/README.md`, `PROVISIONING.md` and `ACCEPTANCE.md`.
 
 ## Optional Enterprise Data capability planning (no runtime activation)
 
