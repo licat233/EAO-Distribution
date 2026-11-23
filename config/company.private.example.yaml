@@ -213,6 +213,7 @@ capabilities:
     employee_hostname: ai-office.example.invalid
     employee_surfaces:
       - open-webui
+      # Add private-drive when capabilities.private_drive.enabled is true.
     admin_surfaces: []
     lan_direct:
       enabled: true
@@ -221,7 +222,48 @@ capabilities:
       access_layer: none
       block_public_signup: true
       rate_limit_signin: true
+      config_path: /etc/cloudflared/config.yml
+      service_name: cloudflared.service
+      service_scope: system
+      tunnel_name: null
+      create_dns_route: false
+    ssh_reverse_tunnel:
+      remote_host: null
+      remote_user: null
+      remote_port: null
+      identity_file: null
+      known_hosts_file: null
+      service_user: null
+      service_name: eao-private-drive-tunnel.service
 
+
+  private_drive:
+    enabled: false
+    runtime: docker
+    version: 2.0.2-stable
+    image: gtstef/filebrowser:2.0.2-stable@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae
+    hostname: drive.example.invalid
+    listen:
+      host: 127.0.0.1
+      port: 18080
+    runtime_dir: null
+    data_dir: null
+    account_model: one-per-department
+    admin:
+      username: admin
+      password_ref: private-drive-admin-password
+    run_as:
+      uid: null # REQUIRED: actual non-root runtime UID; never assume 1000
+      gid: null # REQUIRED: actual primary GID
+      supplementary_gids: [] # REQUIRED list of NAS ACL group GIDs; use [] only if none are needed
+    ui_locale: zh-cn
+    allow_department_delete: false
+    # Every top-level NAS directory under inventory_root must be covered by a source or explicit exclusion.
+    inventory_root: null # required for multiple mount guards or source-at-mount-root; otherwise defaults to the common parent mount_guard
+    excluded_paths: []
+    # Map any company-wide shared directory (for example Work or Public) as one source, not department subdirectories.
+    sources: []
+    accounts: []
   email:
     enabled: true
     provider: tencent-exmail
@@ -357,6 +399,36 @@ secret_refs:
     class: enterprise-archive-source-credentials
     consumer: enterprise-archive-smb-mount
     native_binding: platform-native protected SMB credential storage
+
+  private-drive-admin-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_ADMIN_PASSWORD in /etc/eao/private-drive.env
+
+  private-drive-sales-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_SALES_PASSWORD in /etc/eao/private-drive.env
+
+  private-drive-procurement-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_PROCUREMENT_PASSWORD in /etc/eao/private-drive.env
+
+  private-drive-operations-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_OPERATIONS_PASSWORD in /etc/eao/private-drive.env
+
+  private-drive-finance-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_FINANCE_PASSWORD in /etc/eao/private-drive.env
+
+  private-drive-management-password:
+    class: private-drive-account-password
+    consumer: eao-private-drive
+    native_binding: PRIVATE_DRIVE_MANAGEMENT_PASSWORD in /etc/eao/private-drive.env
 
 # A real private overlay may also select non-secret model IDs, real
 # employee/group identifiers, backup destinations, and similar deployment

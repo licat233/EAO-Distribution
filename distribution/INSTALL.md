@@ -132,6 +132,43 @@ disabled capability → must not be instantiated merely because implementation e
 
 Repository presence and ARMOR reference presence never imply customer enablement.
 
+### Private Drive — optional browser-based NAS access
+
+Private Drive is a separate optional capability for employees to browse, upload, download and manage explicitly granted files from the existing NAS. It uses FileBrowser Quantum and the NAS remains the source of truth.
+
+It is **not** the existing Open WebUI File Delivery feature:
+
+- **File Delivery** delivers approved Archive files into an AI conversation.
+- **Private Drive** provides an employee-facing browser file manager for existing NAS shares.
+
+Private Drive is installed only when `capabilities.private_drive.enabled: true`. It is not part of the Core startup transaction and must not be enabled merely because its implementation is present.
+
+Before installation:
+
+- the NAS shares and mount points already exist;
+- `capabilities.remote_access.enabled: true`;
+- `remote_access.method` is `cloudflare-tunnel` or `ssh-reverse-tunnel`;
+- `remote_access.employee_surfaces` includes `private-drive`;
+- the selected existing Tunnel or VPS/Caddy route is already operational;
+- `inventory_root` accounts for every top-level NAS share directory through explicit sources or `excluded_paths`;
+- the non-root runtime UID/GID and supplementary NAS group IDs are explicit;
+- every department account has an exact source permission matrix.
+
+Use the component-specific lifecycle after the NAS and remote-access layer are ready:
+
+```bash
+sudo python3 scripts/eao-private-drive.py plan --config /etc/eao/company.yaml
+sudo python3 scripts/eao-private-drive.py install \
+  --config /etc/eao/company.yaml --secrets /etc/eao/private-drive.env
+sudo python3 scripts/eao-private-drive.py verify \
+  --config /etc/eao/company.yaml --secrets /etc/eao/private-drive.env
+```
+
+The adapter does not create NAS shares, change Samba users/ACLs, modify NAS data, create Cloudflare Access policies, or provision a remote VPS. It uses one dedicated non-root OS service identity and enforces department separation through explicit FileBrowser scopes. The built-in `admin` receives explicit scopes to every declared source. `verify` performs real login and allowed/denied source-root probes for every account.
+
+Read `infrastructure/private-drive/PROVISIONING.md` before installation and complete `infrastructure/private-drive/ACCEPTANCE.md` when the capability is enabled. The current Ubuntu 26.04 Release Manifest remains `draft`; adding this component does not certify the Release for production installation.
+
+
 ## Existing host rule
 
 The protocol supports both a clean host and a host containing legitimate existing or partial EAO state.

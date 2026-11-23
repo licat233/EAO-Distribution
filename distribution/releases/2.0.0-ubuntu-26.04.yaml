@@ -82,6 +82,16 @@ components:
     optional: true
     runtime_adapter: infrastructure/model-gateway/eao-opencodex.ubuntu.service.example
 
+  private_drive:
+    version: "2.0.2-stable"
+    tag: "v2.0.2-stable"
+    source: "https://github.com/gtsteffaniak/filebrowser.git"
+    artifact: "gtstef/filebrowser:2.0.2-stable@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae"
+    acquisition: pinned-oci-image-or-pinned-native-release-assets
+    optional: true
+    adapter: infrastructure/private-drive/adapter.py
+    acceptance_suite: infrastructure/private-drive/ACCEPTANCE.md
+
 compatibility:
   status: qualification-required
   notes:
@@ -89,6 +99,7 @@ compatibility:
     - "Hermes v0.23.0 is observed on ARMOR and Sunylive EAO on 2026-11-09; Ubuntu clean-host qualification remains pending."
     - "Open WebUI Linux Core adapter intentionally excludes ARMOR Archive mounts and local ASR."
     - "OpenCodex is optional; if selected, verify Linux archive, systemd, authorized model credentials and request path."
+    - "Private Drive is optional; if selected, require complete NAS inventory, explicit non-root runtime identity, and live per-account source isolation acceptance."
     - "All Docker bridge, UFW/DOCKER-USER, volume, native service restart, and E2E knowledge paths require on-host evidence."
 
 acceptance:

@@ -161,6 +161,7 @@ Qualification Acceptance must prove at least:
 - company knowledge path;
 - Open WebUI → Hermes employee path;
 - selected Core capability behavior;
+- when Private Drive is enabled, the complete account/source isolation suite in `infrastructure/private-drive/ACCEPTANCE.md`;
 - qualification Runtime State/evidence generation.
 
 Scope:

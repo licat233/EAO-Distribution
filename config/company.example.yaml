@@ -281,10 +281,11 @@ capabilities:
 
   remote_access:
     enabled: false
-    method: null # tailscale | cloudflare-tunnel | cloudflare-access | vpn | approved-equivalent
+    method: null # cloudflare-tunnel | ssh-reverse-tunnel | tailscale | vpn | approved-equivalent
     employee_hostname: null
     employee_surfaces:
       - open-webui
+      # Add private-drive when capabilities.private_drive.enabled is true.
     admin_surfaces: []
     lan_direct:
       # Optional same-hostname LAN optimization. This is not a second remote
@@ -301,7 +302,51 @@ capabilities:
       # Optional physical-interface/LAN source bind for hosts where a packet-TUN
       # client captures and breaks cloudflared egress. Null means no forced bind.
       edge_bind_address: null
+      # Private Drive reuses this existing system-level Tunnel.
+      config_path: null
+      service_name: null
+      service_scope: system
+      tunnel_name: null
+      create_dns_route: false
+    ssh_reverse_tunnel:
+      # Used only when method == ssh-reverse-tunnel; the VPS/Caddy route is pre-provisioned.
+      remote_host: null
+      remote_user: null
+      remote_port: null
+      identity_file: null
+      known_hosts_file: null
+      service_user: null
+      service_name: eao-private-drive-tunnel.service
 
+
+  private_drive:
+    enabled: false
+    runtime: docker # docker | native
+    version: 2.0.2-stable
+    image: gtstef/filebrowser:2.0.2-stable@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae
+    hostname: null
+    listen:
+      host: 127.0.0.1
+      port: 18080
+    runtime_dir: null # defaults to deployment.runtime_root/runtime/private-drive
+    data_dir: null
+    account_model: one-per-department
+    admin:
+      username: admin
+      password_ref: null
+    run_as:
+      uid: null # REQUIRED: actual non-root runtime UID; never assume 1000
+      gid: null # REQUIRED: actual primary GID
+      supplementary_gids: [] # REQUIRED list of NAS ACL group GIDs; use [] only if none are needed
+    ui_locale: null # defaults from company.primary_language
+    allow_department_delete: false
+    # Every top-level NAS directory under inventory_root must be covered by a source or explicit exclusion.
+    # Do not configure only Public when the NAS also has department shares.
+    inventory_root: null # required for multiple mount guards or source-at-mount-root; otherwise defaults to the common parent mount_guard
+    excluded_paths: []
+    # A company-wide shared directory (for example Work or Public) is one source; do not split it by department.
+    sources: []
+    accounts: []
   sso:
     enabled: false
     provider: null

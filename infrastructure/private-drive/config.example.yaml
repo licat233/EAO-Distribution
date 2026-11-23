@@ -1,0 +1,110 @@
+# Complete multi-department NAS example.
+# Replace the paths, UID/GID and group IDs with the adopting company's real values.
+# Every top-level directory under the shared mount guard must be declared as a
+# source or explicitly listed in excluded_paths; an incomplete Public-only map fails.
+capabilities:
+  private_drive:
+    enabled: true
+    runtime: docker # docker | native
+    version: 2.0.2-stable
+    image: gtstef/filebrowser:2.0.2-stable@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae
+    hostname: drive.example.com
+    listen:
+      host: 127.0.0.1
+      port: 18080
+    runtime_dir: null # defaults to deployment.runtime_root/runtime/private-drive
+    data_dir: null # defaults to runtime_dir/data
+    account_model: one-per-department
+    admin:
+      username: admin
+      password_ref: private-drive-admin-password
+    run_as:
+      uid: null # REQUIRED: actual non-root FileBrowser runtime UID
+      gid: null # REQUIRED: actual primary GID
+      supplementary_gids: [] # REQUIRED list; add every NAS ACL group GID needed by the service
+    ui_locale: zh-cn
+    allow_department_delete: false
+    inventory_root: /srv/company-nas # parent containing all NAS share directories/mount points
+    # Add exact existing top-level NAS directories that must stay outside the cloud drive.
+    # Examples may include Imported or lost+found; do not list paths that do not exist.
+    excluded_paths: []
+    sources:
+      - id: public
+        name: Public
+        host_path: /srv/company-nas/Public
+        mount_guard: /srv/company-nas
+        read_only: false
+      - id: sales
+        name: Sales
+        host_path: /srv/company-nas/Sales
+        mount_guard: /srv/company-nas
+        read_only: false
+      - id: procurement
+        name: Procurement
+        host_path: /srv/company-nas/Procurement
+        mount_guard: /srv/company-nas
+        read_only: false
+      - id: operations
+        name: Operations
+        host_path: /srv/company-nas/Operations
+        mount_guard: /srv/company-nas
+        read_only: false
+      - id: finance
+        name: Finance
+        host_path: /srv/company-nas/Finance
+        mount_guard: /srv/company-nas
+        read_only: false
+      - id: management
+        name: Management
+        host_path: /srv/company-nas/Management
+        mount_guard: /srv/company-nas
+        read_only: false
+    accounts:
+      - id: sales
+        username: sales
+        password_ref: private-drive-sales-password
+        source_access:
+          - source_id: public
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: sales
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+      - id: procurement
+        username: procurement
+        password_ref: private-drive-procurement-password
+        source_access:
+          - source_id: public
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: procurement
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+      - id: operations
+        username: operations
+        password_ref: private-drive-operations-password
+        source_access:
+          - source_id: public
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: operations
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+      - id: finance
+        username: finance
+        password_ref: private-drive-finance-password
+        source_access:
+          - source_id: public
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: finance
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+      - id: management
+        username: management
+        password_ref: private-drive-management-password
+        source_access:
+          - source_id: public
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: sales
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: procurement
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: operations
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: finance
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}
+          - source_id: management
+            permissions: {view: true, download: true, modify: true, create: true, delete: false}

@@ -422,6 +422,18 @@ user receiving the file, and negative cross-department cases still require
 independent qualification acceptance evidence. No production changes are
 authorized from this README.
 
+## Optional employee Private Drive (separate from File Delivery)
+
+Private Drive is an optional FileBrowser Quantum component for normal employee browser access to explicitly granted NAS shares. It is separate from Enterprise Archive and the existing Open WebUI File Delivery function:
+
+- Enterprise Archive exposes bounded, read-only metadata and authorized AI retrieval.
+- File Delivery attaches an authorized Archive file to an AI conversation.
+- Private Drive provides a normal employee-facing file manager for browsing, uploading, downloading and managing existing NAS files.
+
+It is enabled only through `capabilities.private_drive.enabled: true`; the existing `capabilities.remote_access` layer must also be enabled and include `private-drive` in `employee_surfaces`. It reuses an existing Cloudflare Tunnel or pre-provisioned SSH reverse tunnel rather than creating another remote-access product.
+
+The component requires a complete `inventory_root` mapping, explicit non-root UID/GID and supplementary NAS group IDs, an explicit administrator scope for every source, and live allowed/denied source probes for every department account. It does not create NAS shares, rewrite OMV/Samba ACLs, or move NAS data. See `infrastructure/private-drive/README.md`, `PROVISIONING.md` and `ACCEPTANCE.md`.
+
 ## Optional Enterprise Data capability planning (no runtime activation)
 
 The current candidate includes a separate **read-only planning** check for
