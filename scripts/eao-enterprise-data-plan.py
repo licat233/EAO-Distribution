@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from eao_profile_contracts import validate_company_pack
 
 IDENTITY = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{1,80}\Z")
-DATA_CAPS = frozenset({"enterprise_archive", "eao_ledger"})
+DATA_CAPS = frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
 DELIVERY_PROFILES = frozenset({
     "general", "operations", "sales", "procurement", "finance", "management"
 })

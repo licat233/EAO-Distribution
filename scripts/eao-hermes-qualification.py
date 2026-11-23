@@ -227,7 +227,7 @@ def main() -> None:
         raise ValueError("--archive-config requires --enterprise-data")
     profiles = validate_company_pack(
         company, ROOT,
-        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
+        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
         if args.enterprise_data else frozenset())
     secrets_dir = args.secrets_dir.resolve(strict=True)
     settings = merge_optional_settings(

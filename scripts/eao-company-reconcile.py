@@ -344,8 +344,8 @@ def main():
     if selected_data != args.enterprise_data:
         raise ValueError("Enterprise Data capability selection requires explicit --enterprise-data")
     _profiles = validate_company_pack(data, ROOT,
-        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger"})
-        if args.enterprise_data else frozenset())
+        allowed_enabled=frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
+        if args.enterprise_data else frozenset({"private_drive"}))
     if not args.apply:
         print("COMPANY_PLAN id=" + str(data["company"].get("id")))
         print("WEBUI_GROUPS=" + str(len(data.get("employee_access", {}).get("web", {}).get("groups", []))))
