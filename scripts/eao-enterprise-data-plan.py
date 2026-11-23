@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from eao_profile_contracts import validate_company_pack
 
 IDENTITY = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{1,80}\Z")
-DATA_CAPS = frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
+ALLOWED_ENABLED_CAPS = frozenset({"enterprise_archive", "eao_ledger", "private_drive"})
 DELIVERY_PROFILES = frozenset({
     "general", "operations", "sales", "procurement", "finance", "management"
 })
@@ -122,7 +122,7 @@ def ledger_plan(capability: dict, known: set[str], company_id: str) -> dict:
 
 def enterprise_data_plan(company: dict, *, archive_config: Path | None = None) -> dict:
     selected = validate_company_pack(
-        company, ROOT, allowed_enabled=DATA_CAPS)
+        company, ROOT, allowed_enabled=ALLOWED_ENABLED_CAPS)
     known = {x["id"] for x in selected}
     capabilities = company["capabilities"]
     summary = {}

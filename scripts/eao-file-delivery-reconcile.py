@@ -38,7 +38,7 @@ ALLOWED_BY_FILTER = {"general", "operations", "sales", "procurement", "finance",
 
 def selected_profiles(company: dict) -> tuple[list[dict], list[str]]:
     profiles = validate_company_pack(
-        company, ROOT, allowed_enabled=plan.DATA_CAPS)
+        company, ROOT, allowed_enabled=plan.ALLOWED_ENABLED_CAPS)
     archive = (company.get("capabilities") or {}).get("enterprise_archive") or {}
     if archive.get("enabled") is not True:
         raise ValueError("File Delivery requires enabled, scoped Enterprise Archive")

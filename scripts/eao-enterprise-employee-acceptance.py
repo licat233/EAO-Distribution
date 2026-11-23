@@ -171,7 +171,7 @@ def main():
             != hashlib.sha256(PROBE.read_bytes()).hexdigest()):
         raise ValueError("Unsealed or non-draft enterprise MCP acceptance")
     company = yaml.safe_load(qualified_file(args.company).read_text(encoding="utf-8"))
-    profiles = validate_company_pack(company, ROOT, allowed_enabled=plan.DATA_CAPS)
+    profiles = validate_company_pack(company, ROOT, allowed_enabled=plan.ALLOWED_ENABLED_CAPS)
     if args.profile not in {p["id"] for p in profiles}:
         raise ValueError("Employee Profile is not defined in Company Pack")
     fixture_file = qualified_file(args.fixture)

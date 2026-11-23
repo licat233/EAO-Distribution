@@ -51,7 +51,7 @@ def local_postgres_url(file: Path, database: str, *, require_app: bool = False):
 
 def qualified_inputs(company: dict, runtime_dsn_file: Path, admin_dsn_file: Path) -> dict:
     profiles = plan.validate_company_pack(
-        company, ROOT, allowed_enabled=plan.DATA_CAPS)
+        company, ROOT, allowed_enabled=plan.ALLOWED_ENABLED_CAPS)
     cap = (company.get("capabilities") or {}).get("eao_ledger") or {}
     if cap.get("enabled") is not True:
         raise ValueError("Ledger not selected by this Company Pack")

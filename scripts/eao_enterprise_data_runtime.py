@@ -139,7 +139,7 @@ def runtime_mcp_servers(company: dict, *, secrets_dir: Path, settings: dict,
                         probe_ledger: bool = False) -> dict[str, dict]:
     """Validate optional runtime inputs and return only declared Profile MCPs."""
     profiles = validate_company_pack(
-        company, ROOT, allowed_enabled=plan.DATA_CAPS)
+        company, ROOT, allowed_enabled=plan.ALLOWED_ENABLED_CAPS)
     selected = {p["id"]: p for p in profiles}
     caps = company["capabilities"]
     active = {name for name in ("enterprise_archive", "eao_ledger")
